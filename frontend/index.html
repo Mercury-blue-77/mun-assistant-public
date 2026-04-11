@@ -997,8 +997,22 @@
         .trim();
     }
 
-    function flagUrl(code, size) {
-      return `https://flagcdn.com/w${size}/${code}.png`;
+    function flagDimensions(width) {
+      return {
+        width,
+        height: Math.round((width * 3) / 4)
+      };
+    }
+
+    function flagUrl(code, width) {
+      const size = flagDimensions(width);
+      return `https://flagcdn.com/${size.width}x${size.height}/${code}.png`;
+    }
+
+    function flagSrcSet(code, width) {
+      const size2x = flagDimensions(width * 2);
+      const size3x = flagDimensions(width * 3);
+      return `${flagUrl(code, width)} 1x, https://flagcdn.com/${size2x.width}x${size2x.height}/${code}.png 2x, https://flagcdn.com/${size3x.width}x${size3x.height}/${code}.png 3x`;
     }
 
     function resolveCountryMeta(value) {
@@ -1018,8 +1032,12 @@
 
     function setFlagImage(imageElement, fallbackElement, countryMeta, fallbackText, size) {
       if (countryMeta && countryMeta.code) {
+        const dimensions = flagDimensions(size);
         imageElement.src = flagUrl(countryMeta.code, size);
+        imageElement.srcset = flagSrcSet(countryMeta.code, size);
         imageElement.alt = countryMeta.name;
+        imageElement.width = dimensions.width;
+        imageElement.height = dimensions.height;
         imageElement.style.display = "block";
         fallbackElement.style.display = "none";
         fallbackElement.textContent = fallbackText;
@@ -1027,10 +1045,17 @@
       }
 
       imageElement.removeAttribute("src");
+      imageElement.removeAttribute("srcset");
       imageElement.alt = "";
       imageElement.style.display = "none";
       fallbackElement.style.display = "grid";
       fallbackElement.textContent = fallbackText;
+    }
+
+    function flagMarkup(countryCode, countryName, width, className) {
+      const dimensions = flagDimensions(width);
+      const safeName = escapeHtml(countryName);
+      return `<img class="${className}" src="${flagUrl(countryCode, width)}" srcset="${flagSrcSet(countryCode, width)}" width="${dimensions.width}" height="${dimensions.height}" alt="${safeName}">`;
     }
 
     function getInitials(value) {
@@ -1208,7 +1233,7 @@
         button.type = "button";
         button.className = `history-pill${group.code === state.selectedHistoryCountry ? " active" : ""}`;
         button.innerHTML = `
-          <span class="history-pill-flag"><img src="${flagUrl(group.code, 24)}" alt="${group.name}" /></span>
+          <span class="history-pill-flag">${flagMarkup(group.code, group.name, 24, "")}</span>
           <span class="history-pill-name">${group.name}</span>
         `;
         button.addEventListener("click", () => {
@@ -1240,7 +1265,7 @@
 
       els.historyDetail.innerHTML = `
         <div class="history-detail-head">
-          <div class="history-detail-flag"><img src="${flagUrl(selected.code, 40)}" alt="${escapeHtml(selected.name)}" /></div>
+          <div class="history-detail-flag">${flagMarkup(selected.code, selected.name, 40, "")}</div>
           <div>
             <div class="history-detail-name">${escapeHtml(selected.name)}</div>
             <div class="meta-label">${selected.insights.length} insight${selected.insights.length === 1 ? "" : "s"}</div>
@@ -1321,7 +1346,10 @@
             const image = document.createElement("img");
             image.className = "flag-image";
             image.src = flagUrl(speakerCountry.code, 32);
+            image.srcset = flagSrcSet(speakerCountry.code, 32);
             image.alt = speakerCountry.name;
+            image.width = flagDimensions(32).width;
+            image.height = flagDimensions(32).height;
             speakerAvatar.appendChild(image);
           } else {
             speakerAvatar.textContent = getInitials(segment.speaker_label || "Speaker");
