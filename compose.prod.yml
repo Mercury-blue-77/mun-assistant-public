@@ -5,10 +5,13 @@ services:
     labels:
       - traefik.enable=true
       - traefik.docker.network=traefik
-      - traefik.http.routers.mun-assistant-api.rule=Host(`${TRAEFIK_API_HOST}`)
+      - traefik.http.routers.mun-assistant-api.rule=Host(`${TRAEFIK_FRONTEND_HOST}`) && PathPrefix(`${TRAEFIK_API_PREFIX}`)
       - traefik.http.routers.mun-assistant-api.entrypoints=websecure
+      - traefik.http.routers.mun-assistant-api.priority=100
       - traefik.http.routers.mun-assistant-api.tls=true
       - traefik.http.routers.mun-assistant-api.tls.certresolver=${TRAEFIK_CERT_RESOLVER}
+      - traefik.http.routers.mun-assistant-api.middlewares=mun-assistant-api-strip
+      - traefik.http.middlewares.mun-assistant-api-strip.stripprefix.prefixes=${TRAEFIK_API_PREFIX}
       - traefik.http.services.mun-assistant-api.loadbalancer.server.port=8000
     networks:
       - internal
@@ -20,6 +23,7 @@ services:
       - traefik.docker.network=traefik
       - traefik.http.routers.mun-assistant-frontend.rule=Host(`${TRAEFIK_FRONTEND_HOST}`)
       - traefik.http.routers.mun-assistant-frontend.entrypoints=websecure
+      - traefik.http.routers.mun-assistant-frontend.priority=1
       - traefik.http.routers.mun-assistant-frontend.tls=true
       - traefik.http.routers.mun-assistant-frontend.tls.certresolver=${TRAEFIK_CERT_RESOLVER}
       - traefik.http.services.mun-assistant-frontend.loadbalancer.server.port=80

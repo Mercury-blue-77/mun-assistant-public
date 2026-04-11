@@ -41,11 +41,11 @@ docker compose -f compose.yml -f compose.dev.yml up --build
 Traefik is treated as existing infrastructure on the server. This project only joins the external `traefik` Docker network and provides labels in the production override.
 
 1. Set production values in `.env` on the VPS:
-   `FRONTEND_API_BASE_URL=https://api.<your-domain>`
-   `FRONTEND_WS_BASE_URL=wss://api.<your-domain>`
+   `FRONTEND_API_BASE_URL=https://<your-frontend-domain>/api`
+   `FRONTEND_WS_BASE_URL=wss://<your-frontend-domain>/api`
    `CORS_ORIGINS=https://<your-frontend-domain>`
    `TRAEFIK_FRONTEND_HOST=<your-frontend-domain>`
-   `TRAEFIK_API_HOST=api.<your-domain>`
+   `TRAEFIK_API_PREFIX=/api`
    `TRAEFIK_CERT_RESOLVER=mytlschallenge`
 2. Deploy with:
 
@@ -54,6 +54,7 @@ docker compose -f compose.yml -f compose.prod.yml up -d --build
 ```
 
 3. Traefik terminates HTTPS and routes traffic to the internal frontend and backend container ports.
+4. The backend is exposed behind the same public host under the `/api` prefix, and Traefik strips that prefix before forwarding to FastAPI.
 
 ## Git Workflow
 
