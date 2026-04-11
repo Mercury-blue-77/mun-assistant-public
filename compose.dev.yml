@@ -1,0 +1,17 @@
+services:
+  backend:
+    command: uvicorn main:app --host 0.0.0.0 --port 8000 --reload
+    ports:
+      - "127.0.0.1:${BACKEND_PORT:-8000}:8000"
+    volumes:
+      - ./backend:/app
+
+  frontend:
+    ports:
+      - "127.0.0.1:${FRONTEND_PORT:-8080}:80"
+    volumes:
+      - ./frontend/index.html:/usr/share/nginx/html/index.html:ro
+      - ./frontend/manifest.webmanifest:/usr/share/nginx/html/manifest.webmanifest:ro
+      - ./frontend/sw.js:/usr/share/nginx/html/sw.js:ro
+      - ./frontend/config.template.js:/usr/share/nginx/html/config.js.template:ro
+      - ./frontend/default.conf.template:/etc/nginx/templates/default.conf.template:ro

@@ -1,0 +1,9 @@
+{
+  "name": "MUN AI Session Assistant",
+  "short_name": "MUN AI",
+  "display": "standalone",
+  "background_color": "#08131a",
+  "theme_color": "#08131a",
+  "start_url": "/",
+  "scope": "/"
+}

@@ -1,0 +1,243 @@
+from __future__ import annotations
+
+import asyncio
+import json
+import logging
+from collections import deque
+from dataclasses import dataclass, field
+from typing import Any
+from uuid import uuid4
+
+from fastapi import APIRouter, WebSocket, WebSocketDisconnect
+
+from config import get_settings
+from services.analysis import analyze_transcript
+from services.session_store import (
+    create_session,
+    end_session,
+    get_latest_context,
+    save_chunk,
+    save_diarized_transcript,
+    save_insight,
+    update_context,
+)
+from services.transcription import finalize_diarized_transcript, stream_audio_chunk
+
+
+logger = logging.getLogger(__name__)
+router = APIRouter(prefix="/ws", tags=["ws"])
+
+
+@dataclass(slots=True)
+class LiveSessionState:
+    session_id: str
+    session_context: dict[str, Any]
+    audio_format: str = "webm_opus"
+    sample_rate: int = 16000
+    channels: int = 1
+    transcript_parts: list[str] = field(default_factory=list)
+    rolling_words: deque[str] = field(default_factory=deque)
+    last_analyzed_text: str = ""
+    lock: asyncio.Lock = field(default_factory=asyncio.Lock)
+    send_lock: asyncio.Lock = field(default_factory=asyncio.Lock)
+
+    async def append_transcript(self, text: str, max_words: int) -> None:
+        cleaned = text.strip()
+        if not cleaned:
+            return
+        async with self.lock:
+            self.transcript_parts.append(cleaned)
+            for word in cleaned.split():
+                self.rolling_words.append(word)
+            while len(self.rolling_words) > max_words:
+                self.rolling_words.popleft()
+
+    async def get_full_transcript(self) -> str:
+        async with self.lock:
+            return " ".join(self.transcript_parts).strip()
+
+    async def get_rolling_transcript(self) -> str:
+        async with self.lock:
+            return " ".join(self.rolling_words).strip()
+
+    async def update_context(self, new_context: dict[str, Any]) -> None:
+        async with self.lock:
+            self.session_context = new_context
+
+    async def update_audio_config(self, audio_format: str, sample_rate: int, channels: int) -> None:
+        async with self.lock:
+            self.audio_format = audio_format
+            self.sample_rate = sample_rate
+            self.channels = channels
+
+    async def get_audio_config(self) -> tuple[str, int, int]:
+        async with self.lock:
+            return self.audio_format, self.sample_rate, self.channels
+
+
+async def _send_json_safe(
+    websocket: WebSocket,
+    state: LiveSessionState,
+    payload: dict[str, Any],
+) -> None:
+    try:
+        async with state.send_lock:
+            await websocket.send_json(payload)
+    except RuntimeError:
+        logger.debug("WebSocket already closed while sending payload.")
+    except Exception:
+        logger.exception("Failed to send websocket payload.")
+
+
+async def _transcription_worker(
+    websocket: WebSocket,
+    state: LiveSessionState,
+    audio_queue: asyncio.Queue[bytes | None],
+) -> None:
+    settings = get_settings()
+    while True:
+        chunk = await audio_queue.get()
+        if chunk is None:
+            audio_queue.task_done()
+            return
+
+        try:
+            audio_format, sample_rate, channels = await state.get_audio_config()
+            transcript_text = await stream_audio_chunk(
+                chunk,
+                state.session_id,
+                input_format=audio_format,
+                sample_rate=sample_rate,
+                channels=channels,
+            )
+            if transcript_text:
+                await state.append_transcript(transcript_text, settings.max_rolling_transcript_words)
+                await save_chunk(state.session_id, transcript_text)
+                await _send_json_safe(
+                    websocket,
+                    state,
+                    {"type": "transcript", "text": transcript_text},
+                )
+        except Exception:
+            logger.exception("Transcription worker failed for session %s", state.session_id)
+            await _send_json_safe(
+                websocket,
+                state,
+                {"type": "error", "message": "Audio transcription failed."},
+            )
+        finally:
+            audio_queue.task_done()
+
+
+async def _analysis_worker(websocket: WebSocket, state: LiveSessionState, stop_event: asyncio.Event) -> None:
+    settings = get_settings()
+    while not stop_event.is_set():
+        await asyncio.sleep(settings.analysis_interval_seconds)
+        rolling_transcript = await state.get_rolling_transcript()
+        if not rolling_transcript or rolling_transcript == state.last_analyzed_text:
+            continue
+
+        try:
+            insight = await analyze_transcript(rolling_transcript, state.session_context)
+            state.last_analyzed_text = rolling_transcript
+            if any(insight.values()):
+                await save_insight(state.session_id, insight)
+                await _send_json_safe(websocket, state, {"type": "insight", **insight})
+        except Exception:
+            logger.exception("Analysis worker failed for session %s", state.session_id)
+            await _send_json_safe(
+                websocket,
+                state,
+                {"type": "error", "message": "Transcript analysis failed."},
+            )
+
+
+async def _finalize_diarized_cleanup(session_id: str) -> None:
+    diarized = await finalize_diarized_transcript(session_id)
+    if diarized:
+        await save_diarized_transcript(session_id, diarized)
+
+
+@router.websocket("/stream")
+async def websocket_stream(websocket: WebSocket) -> None:
+    await websocket.accept()
+
+    settings = get_settings()
+    session_id = uuid4().hex
+    session_context = await get_latest_context()
+    state = LiveSessionState(session_id=session_id, session_context=session_context)
+    audio_queue: asyncio.Queue[bytes | None] = asyncio.Queue()
+    stop_event = asyncio.Event()
+
+    await create_session(session_id, session_context)
+    await _send_json_safe(
+        websocket,
+        state,
+        {
+            "type": "session_started",
+            "session_id": session_id,
+            "chunk_duration_ms": settings.chunk_duration_ms,
+        },
+    )
+
+    transcription_task = asyncio.create_task(_transcription_worker(websocket, state, audio_queue))
+    analysis_task = asyncio.create_task(_analysis_worker(websocket, state, stop_event))
+
+    try:
+        while True:
+            message = await websocket.receive()
+            if message["type"] == "websocket.disconnect":
+                break
+
+            if message.get("bytes") is not None:
+                await audio_queue.put(message["bytes"])
+                continue
+
+            text_data = message.get("text")
+            if not text_data:
+                continue
+
+            try:
+                payload = json.loads(text_data)
+            except json.JSONDecodeError:
+                await _send_json_safe(
+                    websocket,
+                    state,
+                    {"type": "error", "message": "Invalid JSON control message."},
+                )
+                continue
+
+            message_type = payload.get("type")
+            if message_type == "context_update":
+                updated = await update_context(payload.get("data", {}))
+                await state.update_context(updated)
+                await _send_json_safe(websocket, state, {"type": "context", "data": updated})
+            elif message_type == "audio_config":
+                data = payload.get("data", {})
+                audio_format = str(data.get("format", "webm_opus"))
+                sample_rate = int(data.get("sample_rate", 16000))
+                channels = int(data.get("channels", 1))
+                await state.update_audio_config(audio_format, sample_rate, channels)
+            elif message_type == "stop":
+                break
+    except WebSocketDisconnect:
+        logger.info("Client disconnected from session %s", session_id)
+    finally:
+        stop_event.set()
+        await audio_queue.put(None)
+        await audio_queue.join()
+        await transcription_task
+        analysis_task.cancel()
+        try:
+            await analysis_task
+        except asyncio.CancelledError:
+            pass
+
+        full_transcript = await state.get_full_transcript()
+        await end_session(session_id, full_transcript)
+        asyncio.create_task(_finalize_diarized_cleanup(session_id))
+
+        try:
+            await websocket.close()
+        except Exception:
+            pass

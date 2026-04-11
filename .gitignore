@@ -1,0 +1,8 @@
+.env
+__pycache__/
+*.pyc
+.mypy_cache/
+.ruff_cache/
+backend/storage/audio/*.pcm
+backend/storage/audio/*.wav
+data/postgres/

@@ -1,0 +1,32 @@
+services:
+  backend:
+    environment:
+      CORS_ORIGINS: ${CORS_ORIGINS}
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=traefik
+      - traefik.http.routers.mun-assistant-api.rule=Host(`${TRAEFIK_API_HOST}`)
+      - traefik.http.routers.mun-assistant-api.entrypoints=websecure
+      - traefik.http.routers.mun-assistant-api.tls=true
+      - traefik.http.routers.mun-assistant-api.tls.certresolver=${TRAEFIK_CERT_RESOLVER}
+      - traefik.http.services.mun-assistant-api.loadbalancer.server.port=8000
+    networks:
+      - internal
+      - traefik
+
+  frontend:
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=traefik
+      - traefik.http.routers.mun-assistant-frontend.rule=Host(`${TRAEFIK_FRONTEND_HOST}`)
+      - traefik.http.routers.mun-assistant-frontend.entrypoints=websecure
+      - traefik.http.routers.mun-assistant-frontend.tls=true
+      - traefik.http.routers.mun-assistant-frontend.tls.certresolver=${TRAEFIK_CERT_RESOLVER}
+      - traefik.http.services.mun-assistant-frontend.loadbalancer.server.port=80
+    networks:
+      - internal
+      - traefik
+
+networks:
+  traefik:
+    external: true

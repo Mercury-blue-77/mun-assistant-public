@@ -1,0 +1,740 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#08131a" />
+  <title>MUN AI Session Assistant</title>
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <style>
+    :root {
+      --bg: #08131a;
+      --panel: rgba(11, 26, 34, 0.88);
+      --panel-strong: rgba(17, 39, 50, 0.96);
+      --line: rgba(115, 177, 185, 0.16);
+      --text: #edf5f3;
+      --muted: #8eb2b3;
+      --accent: #5ed1be;
+      --warn: #ff8264;
+      --gold: #f5cb6b;
+      --shadow: 0 24px 50px rgba(0, 0, 0, 0.28);
+      --radius: 24px;
+      --font: "Segoe UI", "SF Pro Display", "Helvetica Neue", sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: var(--font);
+      background:
+        radial-gradient(circle at top left, rgba(94, 209, 190, 0.16), transparent 34%),
+        radial-gradient(circle at top right, rgba(245, 203, 107, 0.18), transparent 28%),
+        linear-gradient(180deg, #08131a 0%, #091019 42%, #0b1720 100%);
+      color: var(--text);
+    }
+
+    .shell {
+      width: min(100%, 720px);
+      margin: 0 auto;
+      padding: 20px 16px 44px;
+    }
+
+    .hero { padding: 18px 18px 10px; }
+    .kicker {
+      color: var(--gold);
+      font-size: 0.75rem;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      margin-bottom: 10px;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: clamp(1.9rem, 6vw, 3rem);
+      line-height: 0.95;
+      letter-spacing: -0.05em;
+    }
+
+    .subtitle {
+      margin: 12px 0 0;
+      color: var(--muted);
+      line-height: 1.5;
+      max-width: 42ch;
+    }
+
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      backdrop-filter: blur(12px);
+      box-shadow: var(--shadow);
+      margin-top: 14px;
+    }
+
+    .status {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      padding: 16px;
+    }
+
+    .stat {
+      background: var(--panel-strong);
+      border-radius: 18px;
+      padding: 12px 14px;
+      border: 1px solid rgba(94, 209, 190, 0.08);
+    }
+
+    .stat-label {
+      font-size: 0.72rem;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.14em;
+      margin-bottom: 8px;
+    }
+
+    .stat-value {
+      font-size: 1rem;
+      font-weight: 700;
+    }
+
+    .control, .insight, .transcript, .history {
+      padding: 18px;
+      display: grid;
+      gap: 14px;
+    }
+
+    .record-shell {
+      display: flex;
+      justify-content: center;
+      padding: 10px 0 6px;
+    }
+
+    .record-btn {
+      width: 168px;
+      height: 168px;
+      border-radius: 50%;
+      border: none;
+      cursor: pointer;
+      color: #031015;
+      background:
+        radial-gradient(circle at 35% 30%, #e8fff8 0%, #82f1d3 26%, #5ed1be 62%, #1f746c 100%);
+      box-shadow:
+        0 18px 40px rgba(94, 209, 190, 0.24),
+        inset 0 -16px 28px rgba(8, 19, 26, 0.22);
+      font-size: 1.1rem;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    .record-btn.stop {
+      background:
+        radial-gradient(circle at 35% 30%, #ffe2db 0%, #ff9f8c 26%, #ff8264 62%, #9b3523 100%);
+      color: #2b0c07;
+      box-shadow:
+        0 18px 40px rgba(255, 130, 100, 0.24),
+        inset 0 -16px 28px rgba(43, 12, 7, 0.22);
+    }
+
+    .hint {
+      text-align: center;
+      color: var(--muted);
+      line-height: 1.5;
+    }
+
+    .section-title {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      align-items: center;
+      margin-bottom: 4px;
+    }
+
+    .tag {
+      display: inline-flex;
+      align-items: center;
+      padding: 7px 10px;
+      border-radius: 999px;
+      font-size: 0.76rem;
+      text-transform: uppercase;
+      letter-spacing: 0.12em;
+      background: rgba(245, 203, 107, 0.12);
+      color: var(--gold);
+    }
+
+    .muted {
+      color: var(--muted);
+      font-size: 0.88rem;
+    }
+
+    .insight-copy {
+      color: var(--muted);
+      line-height: 1.55;
+      white-space: pre-wrap;
+    }
+
+    .pill-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .pill {
+      padding: 9px 12px;
+      border-radius: 14px;
+      background: rgba(94, 209, 190, 0.12);
+      font-size: 0.92rem;
+      line-height: 1.35;
+    }
+
+    .scroll {
+      max-height: 38vh;
+      overflow: auto;
+      padding-right: 4px;
+    }
+
+    .transcript-line {
+      padding: 12px 0;
+      border-bottom: 1px solid rgba(142, 178, 179, 0.12);
+      line-height: 1.5;
+    }
+
+    .transcript-line:last-child { border-bottom: none; }
+
+    details {
+      background: rgba(17, 39, 50, 0.88);
+      border: 1px solid rgba(94, 209, 190, 0.08);
+      border-radius: 18px;
+      padding: 12px 14px;
+    }
+
+    summary {
+      cursor: pointer;
+      color: var(--text);
+      font-weight: 700;
+    }
+
+    .toast {
+      position: sticky;
+      bottom: 16px;
+      margin-top: 16px;
+      padding: 14px 16px;
+      border-radius: 18px;
+      background: rgba(255, 130, 100, 0.16);
+      border: 1px solid rgba(255, 130, 100, 0.24);
+      color: #ffd6cd;
+      display: none;
+    }
+
+    .toast.show { display: block; }
+
+    @media (max-width: 540px) {
+      .status { grid-template-columns: 1fr; }
+      .record-btn { width: 148px; height: 148px; }
+    }
+  </style>
+</head>
+<body>
+  <main class="shell">
+    <section class="hero">
+      <div class="kicker">ECOSOC / Canada</div>
+      <h1>Live debate support without leaving the floor.</h1>
+      <p class="subtitle">
+        Capture the room, keep a rolling transcript, and surface fast response angles while the debate moves.
+      </p>
+    </section>
+
+    <section class="card status">
+      <div class="stat">
+        <div class="stat-label">Connection</div>
+        <div class="stat-value" id="connectionState">Connecting</div>
+      </div>
+      <div class="stat">
+        <div class="stat-label">Session</div>
+        <div class="stat-value" id="sessionState">Idle</div>
+      </div>
+      <div class="stat">
+        <div class="stat-label">Timer</div>
+        <div class="stat-value" id="timer">00:00</div>
+      </div>
+    </section>
+
+    <section class="card control">
+      <div class="record-shell">
+        <button class="record-btn" id="recordButton" type="button">Record</button>
+      </div>
+      <div class="hint" id="recorderHint">
+        Grant microphone access, then tap record when the moderated caucus starts.
+      </div>
+    </section>
+
+    <section class="card insight">
+      <div class="section-title">
+        <strong>Current Insight</strong>
+        <span class="tag" id="toneTag">Awaiting analysis</span>
+      </div>
+      <div class="insight-copy" id="insightSummary">
+        Once enough speech arrives, the latest position read and response options will appear here.
+      </div>
+      <div id="responsePills" class="pill-row"></div>
+      <div id="pressurePills" class="pill-row"></div>
+    </section>
+
+    <section class="card transcript">
+      <div class="section-title">
+        <strong>Live Transcript</strong>
+        <span class="muted" id="transcriptCount">0 lines</span>
+      </div>
+      <div class="scroll" id="transcriptList"></div>
+    </section>
+
+    <section class="card history">
+      <div class="section-title">
+        <strong>Insight History</strong>
+        <span class="muted" id="historyCount">0 items</span>
+      </div>
+      <div id="historyList"></div>
+    </section>
+
+    <div class="toast" id="toast"></div>
+  </main>
+
+  <script src="/config.js"></script>
+  <script>
+    const runtimeConfig = window.__APP_CONFIG__ || {};
+
+    const state = {
+      socket: null,
+      mediaStream: null,
+      audioContext: null,
+      sourceNode: null,
+      processorNode: null,
+      monitorGainNode: null,
+      flushHandle: null,
+      pendingPcmChunks: [],
+      pendingPcmBytes: 0,
+      isRecording: false,
+      sessionId: null,
+      chunkDurationMs: 3000,
+      timerHandle: null,
+      startedAt: null,
+      transcriptLines: [],
+      insightHistory: []
+    };
+
+    const els = {
+      connectionState: document.getElementById("connectionState"),
+      sessionState: document.getElementById("sessionState"),
+      timer: document.getElementById("timer"),
+      recordButton: document.getElementById("recordButton"),
+      recorderHint: document.getElementById("recorderHint"),
+      transcriptList: document.getElementById("transcriptList"),
+      transcriptCount: document.getElementById("transcriptCount"),
+      toneTag: document.getElementById("toneTag"),
+      insightSummary: document.getElementById("insightSummary"),
+      responsePills: document.getElementById("responsePills"),
+      pressurePills: document.getElementById("pressurePills"),
+      historyList: document.getElementById("historyList"),
+      historyCount: document.getElementById("historyCount"),
+      toast: document.getElementById("toast")
+    };
+
+    function trimTrailingSlash(value) {
+      return String(value || "").replace(/\/+$/, "");
+    }
+
+    function getApiBaseUrl() {
+      const configured = trimTrailingSlash(runtimeConfig.apiBaseUrl);
+      if (configured) return configured;
+      return `${window.location.protocol}//${window.location.hostname}:8000`;
+    }
+
+    function getWsBaseUrl() {
+      const configured = trimTrailingSlash(runtimeConfig.wsBaseUrl);
+      if (configured) return configured;
+      const apiBaseUrl = getApiBaseUrl();
+      return apiBaseUrl.replace(/^http/, "ws");
+    }
+
+    function buildApiUrl(path) {
+      return `${getApiBaseUrl()}${path}`;
+    }
+
+    async function loadConfig() {
+      try {
+        const response = await fetch(buildApiUrl("/app-config"));
+        if (response.ok) {
+          const payload = await response.json();
+          if (typeof payload.chunk_duration_ms === "number") {
+            state.chunkDurationMs = payload.chunk_duration_ms;
+          }
+        }
+      } catch (error) {
+        console.error("Config fetch failed", error);
+      }
+    }
+
+    function showToast(message) {
+      els.toast.textContent = message;
+      els.toast.classList.add("show");
+      clearTimeout(showToast.handle);
+      showToast.handle = setTimeout(() => els.toast.classList.remove("show"), 4200);
+    }
+
+    function setConnectionState(text) { els.connectionState.textContent = text; }
+    function setSessionState(text) { els.sessionState.textContent = text; }
+
+    function updateTimer() {
+      if (!state.startedAt) {
+        els.timer.textContent = "00:00";
+        return;
+      }
+      const totalSeconds = Math.floor((Date.now() - state.startedAt) / 1000);
+      const minutes = String(Math.floor(totalSeconds / 60)).padStart(2, "0");
+      const seconds = String(totalSeconds % 60).padStart(2, "0");
+      els.timer.textContent = `${minutes}:${seconds}`;
+    }
+
+    function startTimer() {
+      state.startedAt = Date.now();
+      updateTimer();
+      state.timerHandle = setInterval(updateTimer, 1000);
+    }
+
+    function stopTimer() {
+      clearInterval(state.timerHandle);
+      state.timerHandle = null;
+      state.startedAt = null;
+      updateTimer();
+    }
+
+    function renderTranscript() {
+      els.transcriptList.innerHTML = "";
+      state.transcriptLines.forEach((line) => {
+        const row = document.createElement("div");
+        row.className = "transcript-line";
+        row.textContent = line;
+        els.transcriptList.appendChild(row);
+      });
+      els.transcriptCount.textContent = `${state.transcriptLines.length} line${state.transcriptLines.length === 1 ? "" : "s"}`;
+      els.transcriptList.scrollTop = els.transcriptList.scrollHeight;
+    }
+
+    function renderPills(target, items) {
+      target.innerHTML = "";
+      items.forEach((item) => {
+        const pill = document.createElement("div");
+        pill.className = "pill";
+        pill.textContent = item;
+        target.appendChild(pill);
+      });
+    }
+
+    function renderInsight(payload) {
+      const summary = [
+        payload.speaker_position ? `Position: ${payload.speaker_position}` : "",
+        payload.speaker_key_claim ? `Key claim: ${payload.speaker_key_claim}` : ""
+      ].filter(Boolean).join("\n\n");
+
+      els.toneTag.textContent = payload.speaker_tone || "Insight ready";
+      els.insightSummary.textContent = summary || "Insight received.";
+      renderPills(els.responsePills, payload.canada_responses || []);
+      renderPills(els.pressurePills, payload.pressure_points || []);
+    }
+
+    function renderHistory() {
+      els.historyList.innerHTML = "";
+      state.insightHistory.forEach((entry, index) => {
+        const item = document.createElement("details");
+        if (index === 0) item.open = true;
+        const summary = document.createElement("summary");
+        summary.textContent = entry.speaker_key_claim || `Insight ${state.insightHistory.length - index}`;
+        const body = document.createElement("div");
+        body.className = "insight-copy";
+        body.style.marginTop = "10px";
+        body.textContent = [
+          entry.speaker_position ? `Position: ${entry.speaker_position}` : "",
+          entry.speaker_tone ? `Tone: ${entry.speaker_tone}` : "",
+          entry.canada_responses?.length ? `Responses: ${entry.canada_responses.join(" | ")}` : "",
+          entry.pressure_points?.length ? `Pressure points: ${entry.pressure_points.join(" | ")}` : "",
+          entry.clauses_to_cite?.length ? `Clauses to cite: ${entry.clauses_to_cite.join(" | ")}` : ""
+        ].filter(Boolean).join("\n\n");
+        item.appendChild(summary);
+        item.appendChild(body);
+        els.historyList.appendChild(item);
+      });
+      els.historyCount.textContent = `${state.insightHistory.length} item${state.insightHistory.length === 1 ? "" : "s"}`;
+    }
+
+    function buildSocketUrl() {
+      return `${getWsBaseUrl()}/ws/stream`;
+    }
+
+    function downsampleBuffer(buffer, inputSampleRate, outputSampleRate) {
+      if (outputSampleRate >= inputSampleRate) {
+        return buffer.slice();
+      }
+
+      const sampleRateRatio = inputSampleRate / outputSampleRate;
+      const newLength = Math.round(buffer.length / sampleRateRatio);
+      const result = new Float32Array(newLength);
+      let offsetResult = 0;
+      let offsetBuffer = 0;
+
+      while (offsetResult < result.length) {
+        const nextOffsetBuffer = Math.round((offsetResult + 1) * sampleRateRatio);
+        let total = 0;
+        let count = 0;
+
+        for (let index = offsetBuffer; index < nextOffsetBuffer && index < buffer.length; index += 1) {
+          total += buffer[index];
+          count += 1;
+        }
+
+        result[offsetResult] = count ? total / count : 0;
+        offsetResult += 1;
+        offsetBuffer = nextOffsetBuffer;
+      }
+
+      return result;
+    }
+
+    function floatTo16BitPcm(float32Array) {
+      const buffer = new ArrayBuffer(float32Array.length * 2);
+      const view = new DataView(buffer);
+
+      for (let index = 0; index < float32Array.length; index += 1) {
+        const sample = Math.max(-1, Math.min(1, float32Array[index]));
+        view.setInt16(index * 2, sample < 0 ? sample * 0x8000 : sample * 0x7fff, true);
+      }
+
+      return buffer;
+    }
+
+    function queuePcmChunk(arrayBuffer) {
+      if (!arrayBuffer || arrayBuffer.byteLength === 0) return;
+      state.pendingPcmChunks.push(new Uint8Array(arrayBuffer));
+      state.pendingPcmBytes += arrayBuffer.byteLength;
+    }
+
+    function flushPcmChunks() {
+      if (!state.pendingPcmBytes) return;
+      if (!state.socket || state.socket.readyState !== WebSocket.OPEN) return;
+
+      const merged = new Uint8Array(state.pendingPcmBytes);
+      let offset = 0;
+
+      state.pendingPcmChunks.forEach((chunk) => {
+        merged.set(chunk, offset);
+        offset += chunk.byteLength;
+      });
+
+      state.pendingPcmChunks = [];
+      state.pendingPcmBytes = 0;
+      state.socket.send(merged.buffer);
+    }
+
+    function stopAudioPipeline() {
+      clearInterval(state.flushHandle);
+      state.flushHandle = null;
+
+      if (state.processorNode) {
+        state.processorNode.onaudioprocess = null;
+        state.processorNode.disconnect();
+        state.processorNode = null;
+      }
+
+      if (state.sourceNode) {
+        state.sourceNode.disconnect();
+        state.sourceNode = null;
+      }
+
+      if (state.monitorGainNode) {
+        state.monitorGainNode.disconnect();
+        state.monitorGainNode = null;
+      }
+
+      if (state.audioContext) {
+        state.audioContext.close().catch(() => {});
+        state.audioContext = null;
+      }
+
+      state.pendingPcmChunks = [];
+      state.pendingPcmBytes = 0;
+    }
+
+    function connectSocket() {
+      if (state.socket && [WebSocket.OPEN, WebSocket.CONNECTING].includes(state.socket.readyState)) return;
+      const socket = new WebSocket(buildSocketUrl());
+      socket.binaryType = "arraybuffer";
+
+      socket.addEventListener("open", () => {
+        state.socket = socket;
+        setConnectionState("Connected");
+      });
+
+      socket.addEventListener("close", () => {
+        setConnectionState("Disconnected");
+        state.socket = null;
+        if (state.isRecording) showToast("Connection lost. Stop and reconnect before recording again.");
+        setTimeout(connectSocket, 1500);
+      });
+
+      socket.addEventListener("error", () => showToast("WebSocket error."));
+
+      socket.addEventListener("message", (event) => {
+        let payload;
+        try {
+          payload = JSON.parse(event.data);
+        } catch (error) {
+          console.error("Failed to parse socket payload", error);
+          return;
+        }
+
+        if (payload.type === "session_started") {
+          state.sessionId = payload.session_id || null;
+          if (typeof payload.chunk_duration_ms === "number") state.chunkDurationMs = payload.chunk_duration_ms;
+          return;
+        }
+
+        if (payload.type === "transcript") {
+          state.transcriptLines.push(payload.text);
+          renderTranscript();
+          return;
+        }
+
+        if (payload.type === "insight") {
+          state.insightHistory.unshift(payload);
+          renderInsight(payload);
+          renderHistory();
+          return;
+        }
+
+        if (payload.type === "error") {
+          showToast(payload.message || "Unknown error.");
+        }
+      });
+    }
+
+    async function ensureMicrophone() {
+      if (state.mediaStream && state.mediaStream.getTracks().some((track) => track.readyState === "live")) {
+        return state.mediaStream;
+      }
+      state.mediaStream = null;
+      state.mediaStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      return state.mediaStream;
+    }
+
+    async function startRecording() {
+      if (!state.socket || state.socket.readyState !== WebSocket.OPEN) {
+        showToast("Socket is not connected yet.");
+        connectSocket();
+        return;
+      }
+      const AudioContextCtor = window.AudioContext || window.webkitAudioContext;
+      if (!AudioContextCtor) {
+        showToast("Web Audio is not supported on this browser.");
+        return;
+      }
+
+      try {
+        const stream = await ensureMicrophone();
+        let audioContext;
+        try {
+          audioContext = new AudioContextCtor({ sampleRate: 16000 });
+        } catch (error) {
+          audioContext = new AudioContextCtor();
+        }
+        await audioContext.resume();
+
+        const sourceNode = audioContext.createMediaStreamSource(stream);
+        const processorNode = audioContext.createScriptProcessor(4096, 1, 1);
+        const monitorGainNode = audioContext.createGain();
+        monitorGainNode.gain.value = 0;
+
+        state.audioContext = audioContext;
+        state.sourceNode = sourceNode;
+        state.processorNode = processorNode;
+        state.monitorGainNode = monitorGainNode;
+
+        if (state.socket.readyState === WebSocket.OPEN) {
+          state.socket.send(JSON.stringify({
+            type: "audio_config",
+            data: {
+              format: "pcm_s16le",
+              sample_rate: 16000,
+              channels: 1
+            }
+          }));
+        }
+
+        processorNode.onaudioprocess = (event) => {
+          if (!state.isRecording) return;
+
+          const input = event.inputBuffer.getChannelData(0);
+          const downsampled = downsampleBuffer(input, audioContext.sampleRate, 16000);
+          const pcmBuffer = floatTo16BitPcm(downsampled);
+          queuePcmChunk(pcmBuffer);
+        };
+
+        sourceNode.connect(processorNode);
+        processorNode.connect(monitorGainNode);
+        monitorGainNode.connect(audioContext.destination);
+        state.flushHandle = setInterval(flushPcmChunks, state.chunkDurationMs);
+        state.isRecording = true;
+        els.recordButton.textContent = "Stop";
+        els.recordButton.classList.add("stop");
+        els.recorderHint.textContent = "Live transcription is running in raw audio mode. Keep the phone stable and the microphone unobstructed.";
+        setSessionState("Recording");
+        startTimer();
+      } catch (error) {
+        console.error(error);
+        stopAudioPipeline();
+        showToast("Microphone or audio pipeline setup failed.");
+      }
+    }
+
+    function stopRecording() {
+      state.isRecording = false;
+      flushPcmChunks();
+      stopAudioPipeline();
+      if (state.mediaStream) {
+        state.mediaStream.getTracks().forEach((track) => track.stop());
+        state.mediaStream = null;
+      }
+      if (state.socket && state.socket.readyState === WebSocket.OPEN) {
+        state.socket.send(JSON.stringify({ type: "stop" }));
+      }
+      els.recordButton.textContent = "Record";
+      els.recordButton.classList.remove("stop");
+      els.recorderHint.textContent = "Session stopped. Reconnect or record again for a new session.";
+      setSessionState("Stopped");
+      stopTimer();
+    }
+
+    els.recordButton.addEventListener("click", async () => {
+      if (state.isRecording) {
+        stopRecording();
+      } else {
+        await startRecording();
+      }
+    });
+
+    window.addEventListener("beforeunload", () => {
+      stopAudioPipeline();
+      if (state.socket && state.socket.readyState === WebSocket.OPEN) state.socket.close();
+      if (state.mediaStream) state.mediaStream.getTracks().forEach((track) => track.stop());
+    });
+
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", () => {
+        navigator.serviceWorker.register("/sw.js").catch((error) => console.error("SW registration failed", error));
+      });
+    }
+
+    loadConfig().then(connectSocket);
+  </script>
+</body>
+</html>
