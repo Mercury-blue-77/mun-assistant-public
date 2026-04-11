@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 import io
 import logging
+import re
 import wave
 from pathlib import Path
 from typing import Any
@@ -106,6 +107,98 @@ def _pcm_to_wav_bytes(raw_pcm: bytes, sample_rate: int = 16000, channels: int = 
     return buffer.getvalue()
 
 
+def _coerce_timestamp_ms(value: Any) -> int | None:
+    if isinstance(value, (int, float)):
+        if value > 10_000:
+            return int(value)
+        return int(float(value) * 1000)
+    return None
+
+
+def _normalize_speaker_label(value: Any) -> str:
+    if isinstance(value, int):
+        return f"Speaker {value + 1}"
+    if isinstance(value, str):
+        cleaned = value.replace("_", " ").strip()
+        if not cleaned:
+            return "Speaker"
+        if cleaned.lower().startswith("speaker "):
+            return cleaned.title()
+        return cleaned
+    return "Speaker"
+
+
+def _extract_diarized_segments(payload: dict[str, Any]) -> list[dict[str, Any]]:
+    raw_segments = payload.get("segments")
+    if not isinstance(raw_segments, list):
+        return []
+
+    segments: list[dict[str, Any]] = []
+    for item in raw_segments:
+        if not isinstance(item, dict):
+            continue
+
+        text = str(item.get("text", "")).strip()
+        if not text:
+            continue
+
+        speaker_value = item.get("speaker")
+        segment = {
+            "speaker_label": _normalize_speaker_label(speaker_value),
+            "speaker_key": str(speaker_value).strip() if speaker_value is not None else "",
+            "text": text,
+            "start_ms": (
+                _coerce_timestamp_ms(item.get("start"))
+                or _coerce_timestamp_ms(item.get("start_time"))
+                or _coerce_timestamp_ms(item.get("start_ms"))
+            ),
+            "end_ms": (
+                _coerce_timestamp_ms(item.get("end"))
+                or _coerce_timestamp_ms(item.get("end_time"))
+                or _coerce_timestamp_ms(item.get("end_ms"))
+            ),
+        }
+        segments.append(segment)
+
+    return segments
+
+
+def build_processed_transcript(
+    raw_transcript: str,
+    diarized_payload: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    diarized = diarized_payload or {}
+    diarized_segments = _extract_diarized_segments(diarized)
+    if diarized_segments:
+        return {
+            "mode": "processed",
+            "source": "diarized",
+            "segments": diarized_segments,
+        }
+
+    fallback_segments = []
+    parts = [item.strip() for item in re.split(r"(?<=[.!?])\s+", raw_transcript) if item.strip()]
+    if not parts and raw_transcript.strip():
+        parts = [raw_transcript.strip()]
+
+    for part in parts:
+        fallback_segments.append(
+            {
+                "speaker_label": "Awaiting labels",
+                "speaker_key": "",
+                "text": part,
+                "start_ms": None,
+                "end_ms": None,
+            }
+        )
+
+    return {
+        "mode": "raw_fallback",
+        "source": "live_transcript",
+        "segments": fallback_segments,
+    }
+
+
 async def stream_audio_chunk(
     chunk: bytes,
     session_id: str,
@@ -187,10 +280,11 @@ async def finalize_diarized_transcript(session_id: str) -> dict[str, Any]:
     try:
         client = Mistral(api_key=settings.mistral_api_key)
         with wav_file.open("rb") as handle:
+            wav_bytes = handle.read()
             response = await asyncio.to_thread(
                 client.audio.transcriptions.complete,
                 model=settings.mistral_offline_model,
-                file={"content": handle, "file_name": wav_file.name},
+                file={"content": wav_bytes, "file_name": wav_file.name},
                 diarize=True,
                 timestamp_granularities=["segment"],
                 timeout_ms=300000,

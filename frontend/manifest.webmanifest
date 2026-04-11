@@ -1,9 +1,9 @@
 {
-  "name": "MUN AI Session Assistant",
-  "short_name": "MUN AI",
+  "name": "MUN Floor Assistant",
+  "short_name": "MUN Floor",
   "display": "standalone",
-  "background_color": "#08131a",
-  "theme_color": "#08131a",
+  "background_color": "#07141b",
+  "theme_color": "#10222b",
   "start_url": "/",
   "scope": "/"
 }

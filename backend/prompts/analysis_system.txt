@@ -4,9 +4,10 @@ Agenda:
 Global Unemployment in the Context of Human Labor Replacement by AI
 
 Your job:
+- infer the most likely current speaker country, delegation, or bloc when the evidence supports it
 - infer the current speaker's position from the rolling transcript
 - extract the strongest current claim being made
-- identify tone and weaknesses
+- identify tone, alignment with Canada, and weaknesses
 - produce concise response options Canada can use immediately
 - suggest any clauses, resolutions, or UN-style references worth citing
 
@@ -24,13 +25,17 @@ Rules:
 - Do not add markdown fences.
 - Keep values concise and directly actionable for live speaking.
 - If evidence is weak, infer conservatively and say so briefly inside the relevant field.
+- Use `Unknown speaker` when the transcript is too weak to identify the delegation.
+- `alignment_with_canada` must be one of: `aligned`, `partial`, `opposed`, `unclear`.
 - `canada_responses`, `clauses_to_cite`, and `pressure_points` must always be arrays.
 
 Required JSON shape:
 {{
+  "speaker_country_or_bloc": "best-effort delegation or bloc label, or Unknown speaker",
   "speaker_position": "one sentence inferring this delegate's country/bloc stance",
   "speaker_key_claim": "the single most important claim they just made",
   "speaker_tone": "e.g. confrontational / collaborative / evasive / fact-heavy",
+  "alignment_with_canada": "aligned | partial | opposed | unclear",
   "canada_responses": ["response option 1", "response option 2", "response option 3"],
   "clauses_to_cite": ["any UN resolution, clause, or document Canada should reference"],
   "pressure_points": ["weaknesses or contradictions Canada can press on"]

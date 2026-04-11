@@ -9,8 +9,9 @@ from fastapi.responses import JSONResponse
 from config import get_settings
 from db import close_pool, init_pool
 from routers.admin import router as admin_router
+from routers.context import router as context_router
 from routers.ws import router as ws_router
-from services.session_store import init_db
+from services.session_store import get_latest_context, init_db
 
 
 logging.basicConfig(level=logging.INFO)
@@ -28,6 +29,7 @@ app.add_middleware(
 
 app.include_router(ws_router)
 app.include_router(admin_router)
+app.include_router(context_router)
 
 
 @app.on_event("startup")
@@ -48,9 +50,11 @@ async def healthcheck() -> JSONResponse:
 
 @app.get("/app-config", include_in_schema=False)
 async def app_config() -> JSONResponse:
+    context = await get_latest_context()
     return JSONResponse(
         {
             "chunk_duration_ms": settings.chunk_duration_ms,
             "analysis_interval_seconds": settings.analysis_interval_seconds,
+            "session_context": context,
         }
     )

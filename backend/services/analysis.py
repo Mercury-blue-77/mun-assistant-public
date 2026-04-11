@@ -16,9 +16,11 @@ except ImportError:
 
 
 DEFAULT_INSIGHT = {
+    "speaker_country_or_bloc": "",
     "speaker_position": "",
     "speaker_key_claim": "",
     "speaker_tone": "",
+    "alignment_with_canada": "",
     "canada_responses": [],
     "clauses_to_cite": [],
     "pressure_points": [],
@@ -42,7 +44,13 @@ def _coerce_response_content(content: Any) -> str:
 def _normalize_insight(payload: dict[str, Any]) -> dict[str, Any]:
     normalized = dict(DEFAULT_INSIGHT)
     normalized.update(payload)
-    for key in ("speaker_position", "speaker_key_claim", "speaker_tone"):
+    for key in (
+        "speaker_country_or_bloc",
+        "speaker_position",
+        "speaker_key_claim",
+        "speaker_tone",
+        "alignment_with_canada",
+    ):
         value = normalized.get(key)
         normalized[key] = value if isinstance(value, str) else ""
     for key in ("canada_responses", "clauses_to_cite", "pressure_points"):

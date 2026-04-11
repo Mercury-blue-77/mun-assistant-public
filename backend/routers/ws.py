@@ -16,12 +16,19 @@ from services.session_store import (
     create_session,
     end_session,
     get_latest_context,
+    mark_session_processing,
+    mark_session_processing_failed,
     save_chunk,
     save_diarized_transcript,
     save_insight,
+    save_processed_transcript,
     update_context,
 )
-from services.transcription import finalize_diarized_transcript, stream_audio_chunk
+from services.transcription import (
+    build_processed_transcript,
+    finalize_diarized_transcript,
+    stream_audio_chunk,
+)
 
 
 logger = logging.getLogger(__name__)
@@ -38,6 +45,7 @@ class LiveSessionState:
     transcript_parts: list[str] = field(default_factory=list)
     rolling_words: deque[str] = field(default_factory=deque)
     last_analyzed_text: str = ""
+    chunk_count: int = 0
     lock: asyncio.Lock = field(default_factory=asyncio.Lock)
     send_lock: asyncio.Lock = field(default_factory=asyncio.Lock)
 
@@ -47,6 +55,7 @@ class LiveSessionState:
             return
         async with self.lock:
             self.transcript_parts.append(cleaned)
+            self.chunk_count += 1
             for word in cleaned.split():
                 self.rolling_words.append(word)
             while len(self.rolling_words) > max_words:
@@ -116,7 +125,11 @@ async def _transcription_worker(
                 await _send_json_safe(
                     websocket,
                     state,
-                    {"type": "transcript", "text": transcript_text},
+                    {
+                        "type": "transcript",
+                        "text": transcript_text,
+                        "sequence": state.chunk_count,
+                    },
                 )
         except Exception:
             logger.exception("Transcription worker failed for session %s", state.session_id)
@@ -152,10 +165,74 @@ async def _analysis_worker(websocket: WebSocket, state: LiveSessionState, stop_e
             )
 
 
-async def _finalize_diarized_cleanup(session_id: str) -> None:
-    diarized = await finalize_diarized_transcript(session_id)
-    if diarized:
-        await save_diarized_transcript(session_id, diarized)
+async def _process_session_transcript(
+    websocket: WebSocket,
+    state: LiveSessionState,
+    *,
+    notify_client: bool,
+) -> None:
+    full_transcript = await state.get_full_transcript()
+    await mark_session_processing(state.session_id)
+    if notify_client:
+        await _send_json_safe(
+            websocket,
+            state,
+            {
+                "type": "processing",
+                "status": "processing",
+                "message": "Generating labeled transcript in the background.",
+            },
+        )
+
+    diarized_payload: dict[str, Any] = {}
+    processing_error = ""
+
+    try:
+        diarized_payload = await finalize_diarized_transcript(state.session_id)
+        if diarized_payload:
+            await save_diarized_transcript(state.session_id, diarized_payload)
+    except Exception as exc:
+        processing_error = str(exc)
+        logger.exception("Processed transcript generation failed for session %s", state.session_id)
+
+    processed_transcript = build_processed_transcript(full_transcript, diarized_payload)
+    has_labels = processed_transcript.get("mode") == "processed"
+    processing_status = "processed" if has_labels else "fallback"
+
+    if processing_error:
+        await mark_session_processing_failed(state.session_id, processing_error)
+
+    await save_processed_transcript(
+        state.session_id,
+        processed_transcript,
+        processing_status=processing_status,
+        processing_error="" if has_labels else processing_error,
+    )
+
+    if notify_client:
+        await _send_json_safe(
+            websocket,
+            state,
+            {
+                "type": "processed_transcript",
+                "session_id": state.session_id,
+                "processing_status": processing_status,
+                "processed_transcript": processed_transcript,
+            },
+        )
+        await _send_json_safe(
+            websocket,
+            state,
+            {
+                "type": "processing",
+                "status": processing_status,
+                "message": (
+                    "Processed transcript is ready."
+                    if has_labels
+                    else "Raw transcript was kept because labels are not ready."
+                ),
+            },
+        )
 
 
 @router.websocket("/stream")
@@ -168,6 +245,7 @@ async def websocket_stream(websocket: WebSocket) -> None:
     state = LiveSessionState(session_id=session_id, session_context=session_context)
     audio_queue: asyncio.Queue[bytes | None] = asyncio.Queue()
     stop_event = asyncio.Event()
+    client_disconnected = False
 
     await create_session(session_id, session_context)
     await _send_json_safe(
@@ -177,6 +255,7 @@ async def websocket_stream(websocket: WebSocket) -> None:
             "type": "session_started",
             "session_id": session_id,
             "chunk_duration_ms": settings.chunk_duration_ms,
+            "session_context": session_context,
         },
     )
 
@@ -187,6 +266,7 @@ async def websocket_stream(websocket: WebSocket) -> None:
         while True:
             message = await websocket.receive()
             if message["type"] == "websocket.disconnect":
+                client_disconnected = True
                 break
 
             if message.get("bytes") is not None:
@@ -221,6 +301,7 @@ async def websocket_stream(websocket: WebSocket) -> None:
             elif message_type == "stop":
                 break
     except WebSocketDisconnect:
+        client_disconnected = True
         logger.info("Client disconnected from session %s", session_id)
     finally:
         stop_event.set()
@@ -234,8 +315,20 @@ async def websocket_stream(websocket: WebSocket) -> None:
             pass
 
         full_transcript = await state.get_full_transcript()
-        await end_session(session_id, full_transcript)
-        asyncio.create_task(_finalize_diarized_cleanup(session_id))
+        await end_session(session_id, full_transcript, processing_status="processing")
+
+        if full_transcript:
+            await _process_session_transcript(
+                websocket,
+                state,
+                notify_client=not client_disconnected,
+            )
+        else:
+            await save_processed_transcript(
+                session_id,
+                {"mode": "raw_fallback", "source": "live_transcript", "segments": []},
+                processing_status="processed",
+            )
 
         try:
             await websocket.close()

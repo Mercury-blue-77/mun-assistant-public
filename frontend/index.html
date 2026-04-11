@@ -3,310 +3,699 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <meta name="theme-color" content="#08131a" />
+  <meta name="theme-color" content="#10222b" />
   <title>MUN AI Session Assistant</title>
   <link rel="manifest" href="/manifest.webmanifest" />
   <style>
     :root {
-      --bg: #08131a;
-      --panel: rgba(11, 26, 34, 0.88);
-      --panel-strong: rgba(17, 39, 50, 0.96);
-      --line: rgba(115, 177, 185, 0.16);
-      --text: #edf5f3;
-      --muted: #8eb2b3;
-      --accent: #5ed1be;
-      --warn: #ff8264;
-      --gold: #f5cb6b;
-      --shadow: 0 24px 50px rgba(0, 0, 0, 0.28);
-      --radius: 24px;
-      --font: "Segoe UI", "SF Pro Display", "Helvetica Neue", sans-serif;
+      --bg: #07141b;
+      --panel: rgba(12, 27, 35, 0.88);
+      --panel-strong: rgba(17, 39, 50, 0.95);
+      --line: rgba(112, 177, 181, 0.16);
+      --text: #eef6f3;
+      --muted: #96b5b3;
+      --accent: #69d2c0;
+      --accent-strong: #2fa497;
+      --gold: #efc76d;
+      --warn: #ff8c69;
+      --ok: #79dba3;
+      --shadow: 0 22px 54px rgba(0, 0, 0, 0.28);
+      --radius: 20px;
+      --font-main: "Aptos", "Segoe UI Variable Display", "Trebuchet MS", sans-serif;
+      --font-ui: "Bahnschrift", "Aptos Narrow", "Segoe UI Variable Text", sans-serif;
     }
 
     * { box-sizing: border-box; }
+    html { background: var(--bg); }
     body {
       margin: 0;
       min-height: 100vh;
-      font-family: var(--font);
-      background:
-        radial-gradient(circle at top left, rgba(94, 209, 190, 0.16), transparent 34%),
-        radial-gradient(circle at top right, rgba(245, 203, 107, 0.18), transparent 28%),
-        linear-gradient(180deg, #08131a 0%, #091019 42%, #0b1720 100%);
       color: var(--text);
+      font-family: var(--font-main);
+      background:
+        radial-gradient(circle at top left, rgba(105, 210, 192, 0.15), transparent 34%),
+        radial-gradient(circle at top right, rgba(239, 199, 109, 0.12), transparent 28%),
+        linear-gradient(180deg, #07141b 0%, #0b1820 45%, #0d2029 100%);
+    }
+
+    button, input, textarea { font: inherit; }
+
+    .topbar {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      z-index: 30;
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      align-items: center;
+      padding: 10px 16px;
+      background: rgba(8, 20, 27, 0.88);
+      backdrop-filter: blur(16px);
+      border-bottom: 1px solid rgba(105, 210, 192, 0.12);
+    }
+
+    .topbar-timer {
+      color: var(--accent);
+      font: 700 0.82rem var(--font-ui);
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+    }
+
+    .status-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      justify-content: flex-end;
+    }
+
+    .status-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 10px;
+      border-radius: 999px;
+      background: var(--panel-strong);
+      border: 1px solid rgba(105, 210, 192, 0.1);
+      color: var(--muted);
+      font-size: 0.72rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+    }
+
+    .status-chip strong { color: var(--text); }
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #698188;
+      box-shadow: 0 0 0 4px rgba(105, 129, 136, 0.12);
+    }
+    .status-chip.connected .status-dot {
+      background: var(--ok);
+      box-shadow: 0 0 0 4px rgba(121, 219, 163, 0.14);
+    }
+    .status-chip.recording .status-dot {
+      background: var(--warn);
+      box-shadow: 0 0 0 4px rgba(255, 140, 105, 0.16);
+    }
+    .status-chip.processing .status-dot {
+      background: var(--gold);
+      box-shadow: 0 0 0 4px rgba(239, 199, 109, 0.16);
     }
 
     .shell {
-      width: min(100%, 720px);
+      width: min(100%, 840px);
       margin: 0 auto;
-      padding: 20px 16px 44px;
+      padding: 72px 16px 182px;
     }
 
-    .hero { padding: 18px 18px 10px; }
-    .kicker {
-      color: var(--gold);
-      font-size: 0.75rem;
-      letter-spacing: 0.18em;
-      text-transform: uppercase;
-      margin-bottom: 10px;
+    .hero, .card {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 26px;
+      box-shadow: var(--shadow);
+      backdrop-filter: blur(14px);
     }
+
+    .hero {
+      padding: 20px;
+      background:
+        linear-gradient(145deg, rgba(105, 210, 192, 0.11), transparent 42%),
+        linear-gradient(180deg, rgba(239, 199, 109, 0.1), transparent 52%),
+        var(--panel);
+    }
+
+    .hero-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 16px;
+      margin-bottom: 16px;
+    }
+
+    .hero-lockup {
+      display: flex;
+      gap: 12px;
+      align-items: center;
+      min-width: 0;
+    }
+
+    .country-badge, .avatar {
+      width: 46px;
+      height: 46px;
+      border-radius: 14px;
+      display: grid;
+      place-items: center;
+      background: rgba(105, 210, 192, 0.14);
+      border: 1px solid rgba(105, 210, 192, 0.18);
+      color: var(--accent);
+      font: 800 0.95rem var(--font-ui);
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      flex: 0 0 auto;
+    }
+
+    .eyebrow, .meta-label {
+      color: var(--gold);
+      font: 0.72rem var(--font-ui);
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+    }
+
+    .meta-label { color: var(--muted); }
 
     h1 {
       margin: 0;
-      font-size: clamp(1.9rem, 6vw, 3rem);
+      font-size: clamp(2rem, 7vw, 3.2rem);
       line-height: 0.95;
-      letter-spacing: -0.05em;
+      letter-spacing: -0.06em;
+      max-width: 12ch;
     }
 
-    .subtitle {
-      margin: 12px 0 0;
+    .hero-copy, .body-copy {
       color: var(--muted);
-      line-height: 1.5;
-      max-width: 42ch;
+      line-height: 1.55;
     }
 
-    .card {
-      background: var(--panel);
-      border: 1px solid var(--line);
-      border-radius: var(--radius);
-      backdrop-filter: blur(12px);
-      box-shadow: var(--shadow);
-      margin-top: 14px;
+    .pill-row, .badge-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
     }
 
-    .status {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
+    .hero-pill, .mode-badge, .tone-badge, .signal-badge, .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 12px;
+      border-radius: 999px;
+      border: 1px solid rgba(105, 210, 192, 0.12);
+      background: rgba(17, 39, 50, 0.88);
+      font-size: 0.8rem;
+    }
+
+    .mode-badge, .tone-badge { color: var(--gold); }
+    .signal-badge.aligned { color: #c9ffdd; background: rgba(121, 219, 163, 0.12); border-color: rgba(121, 219, 163, 0.18); }
+    .signal-badge.partial { color: #ffe7b1; background: rgba(239, 199, 109, 0.12); border-color: rgba(239, 199, 109, 0.18); }
+    .signal-badge.opposed { color: #ffd0c2; background: rgba(255, 140, 105, 0.12); border-color: rgba(255, 140, 105, 0.18); }
+    .signal-badge.unclear { color: #dfeceb; }
+
+    .view { display: none; margin-top: 16px; }
+    .view.active { display: block; }
+    .stack { display: grid; gap: 14px; }
+    .card-inner { padding: 18px; }
+
+    .section-head {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      align-items: center;
+      margin-bottom: 14px;
+    }
+
+    .section-title {
+      display: inline-flex;
+      align-items: center;
       gap: 10px;
-      padding: 16px;
-    }
-
-    .stat {
-      background: var(--panel-strong);
-      border-radius: 18px;
-      padding: 12px 14px;
-      border: 1px solid rgba(94, 209, 190, 0.08);
-    }
-
-    .stat-label {
-      font-size: 0.72rem;
-      color: var(--muted);
-      text-transform: uppercase;
-      letter-spacing: 0.14em;
-      margin-bottom: 8px;
-    }
-
-    .stat-value {
-      font-size: 1rem;
       font-weight: 700;
+      font-size: 0.95rem;
     }
 
-    .control, .insight, .transcript, .history {
-      padding: 18px;
+    .icon {
+      width: 18px;
+      height: 18px;
+      display: inline-flex;
+      flex: 0 0 auto;
+      color: currentColor;
+    }
+
+    .speaker-grid {
+      display: grid;
+      gap: 12px;
+      grid-template-columns: 1.1fr 0.9fr;
+    }
+
+    .panel {
+      padding: 16px;
+      border-radius: var(--radius);
+      background: rgba(17, 39, 50, 0.78);
+      border: 1px solid rgba(105, 210, 192, 0.1);
+    }
+
+    .speaker-head {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+
+    .speaker-name {
+      font-size: 1.08rem;
+      font-weight: 700;
+      line-height: 1.15;
+    }
+
+    .subsection {
+      padding: 16px;
+      border-radius: var(--radius);
+      background: rgba(10, 23, 30, 0.68);
+      border: 1px solid rgba(105, 210, 192, 0.08);
+    }
+
+    .subsection + .subsection { margin-top: 12px; }
+
+    .subhead {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 10px;
+      color: var(--gold);
+      font: 0.8rem var(--font-ui);
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+    }
+
+    .subhead.accent { color: var(--accent); }
+    .subhead.warn { color: var(--warn); }
+
+    .pill {
+      border-radius: 16px;
+      line-height: 1.45;
+      white-space: normal;
+      color: var(--text);
+    }
+
+    .pill.warn {
+      background: rgba(255, 140, 105, 0.08);
+      border-color: rgba(255, 140, 105, 0.16);
+    }
+
+    .timeline, .transcript-list {
+      display: grid;
+      gap: 10px;
+    }
+
+    .timeline-item, .transcript-entry {
+      padding: 14px;
+      border-radius: var(--radius);
+      background: rgba(10, 23, 30, 0.72);
+      border: 1px solid rgba(105, 210, 192, 0.08);
+      line-height: 1.55;
+    }
+
+    .timeline-item strong {
+      display: block;
+      margin-bottom: 6px;
+      color: var(--text);
+    }
+
+    .transcript-entry.processed {
+      display: grid;
+      gap: 12px;
+      grid-template-columns: 112px 1fr;
+      align-items: start;
+    }
+
+    .speaker-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      color: var(--gold);
+      font: 0.78rem var(--font-ui);
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+    }
+
+    .speaker-tag .avatar {
+      width: 32px;
+      height: 32px;
+      border-radius: 12px;
+      background: rgba(239, 199, 109, 0.1);
+      border-color: rgba(239, 199, 109, 0.16);
+      color: var(--gold);
+      font-size: 0.72rem;
+    }
+
+    .processing-banner {
+      display: none;
+      margin-top: 16px;
+      padding: 14px 16px;
+      border-radius: var(--radius);
+      background: rgba(239, 199, 109, 0.08);
+      border: 1px solid rgba(239, 199, 109, 0.18);
+      color: #ffe6b0;
+      line-height: 1.5;
+    }
+
+    .processing-banner.show { display: block; }
+    .processing-banner.ready {
+      background: rgba(105, 210, 192, 0.08);
+      border-color: rgba(105, 210, 192, 0.18);
+      color: #d3fff6;
+    }
+
+    .form-grid, .field-grid {
       display: grid;
       gap: 14px;
     }
 
-    .record-shell {
-      display: flex;
-      justify-content: center;
-      padding: 10px 0 6px;
+    .field-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    label {
+      display: block;
+      margin-bottom: 8px;
+      color: var(--gold);
+      font: 0.8rem var(--font-ui);
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
     }
 
-    .record-btn {
-      width: 168px;
-      height: 168px;
-      border-radius: 50%;
+    input, textarea {
+      width: 100%;
+      padding: 13px 14px;
+      border-radius: 16px;
+      border: 1px solid rgba(105, 210, 192, 0.14);
+      background: rgba(10, 23, 30, 0.82);
+      color: var(--text);
+      resize: vertical;
+    }
+
+    textarea { min-height: 120px; }
+    input:focus, textarea:focus {
+      outline: none;
+      border-color: rgba(105, 210, 192, 0.36);
+      box-shadow: 0 0 0 4px rgba(105, 210, 192, 0.08);
+    }
+
+    .helper-box {
+      padding: 16px;
+      border-radius: var(--radius);
+      background: rgba(17, 39, 50, 0.76);
+      border: 1px solid rgba(105, 210, 192, 0.08);
+      color: var(--muted);
+      line-height: 1.55;
+    }
+
+    .save-button, .record-button, .nav-item {
       border: none;
       cursor: pointer;
-      color: #031015;
-      background:
-        radial-gradient(circle at 35% 30%, #e8fff8 0%, #82f1d3 26%, #5ed1be 62%, #1f746c 100%);
-      box-shadow:
-        0 18px 40px rgba(94, 209, 190, 0.24),
-        inset 0 -16px 28px rgba(8, 19, 26, 0.22);
-      font-size: 1.1rem;
+    }
+
+    .save-button {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      width: 100%;
+      padding: 14px 18px;
+      border-radius: 18px;
+      background: linear-gradient(180deg, #78dec9, #39a295);
+      color: #072027;
       font-weight: 800;
       letter-spacing: 0.08em;
       text-transform: uppercase;
     }
 
-    .record-btn.stop {
-      background:
-        radial-gradient(circle at 35% 30%, #ffe2db 0%, #ff9f8c 26%, #ff8264 62%, #9b3523 100%);
-      color: #2b0c07;
-      box-shadow:
-        0 18px 40px rgba(255, 130, 100, 0.24),
-        inset 0 -16px 28px rgba(43, 12, 7, 0.22);
-    }
-
-    .hint {
-      text-align: center;
-      color: var(--muted);
-      line-height: 1.5;
-    }
-
-    .section-title {
+    .record-button {
+      position: fixed;
+      left: max(16px, env(safe-area-inset-left));
+      right: max(16px, env(safe-area-inset-right));
+      bottom: 82px;
+      z-index: 25;
       display: flex;
-      justify-content: space-between;
+      align-items: center;
+      justify-content: center;
       gap: 12px;
-      align-items: center;
-      margin-bottom: 4px;
-    }
-
-    .tag {
-      display: inline-flex;
-      align-items: center;
-      padding: 7px 10px;
-      border-radius: 999px;
-      font-size: 0.76rem;
+      padding: 16px 18px;
+      border-radius: 20px;
+      background: linear-gradient(180deg, #78dec9, #3ba299);
+      color: #072027;
+      box-shadow: 0 18px 34px rgba(0, 0, 0, 0.28);
+      font-weight: 800;
+      letter-spacing: 0.08em;
       text-transform: uppercase;
-      letter-spacing: 0.12em;
-      background: rgba(245, 203, 107, 0.12);
-      color: var(--gold);
     }
 
-    .muted {
-      color: var(--muted);
-      font-size: 0.88rem;
-    }
+    .record-button.stop { background: linear-gradient(180deg, #ffb29e, #ff845f); color: #311108; }
+    .record-button.processing { background: linear-gradient(180deg, #f4d590, #dfb35b); color: #2b1c05; }
+    .record-button:disabled { opacity: 0.8; cursor: not-allowed; }
 
-    .insight-copy {
-      color: var(--muted);
-      line-height: 1.55;
-      white-space: pre-wrap;
-    }
-
-    .pill-row {
+    .bottom-nav {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 20;
       display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
+      justify-content: space-around;
+      gap: 6px;
+      padding: 10px max(10px, env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
+      background: rgba(9, 20, 27, 0.94);
+      border-top: 1px solid rgba(105, 210, 192, 0.12);
+      backdrop-filter: blur(16px);
     }
 
-    .pill {
-      padding: 9px 12px;
-      border-radius: 14px;
-      background: rgba(94, 209, 190, 0.12);
-      font-size: 0.92rem;
-      line-height: 1.35;
+    .nav-item {
+      flex: 1 1 0;
+      display: grid;
+      justify-items: center;
+      gap: 6px;
+      padding: 10px 8px;
+      border-radius: 16px;
+      background: transparent;
+      color: var(--muted);
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
     }
 
-    .scroll {
-      max-height: 38vh;
-      overflow: auto;
-      padding-right: 4px;
-    }
-
-    .transcript-line {
-      padding: 12px 0;
-      border-bottom: 1px solid rgba(142, 178, 179, 0.12);
-      line-height: 1.5;
-    }
-
-    .transcript-line:last-child { border-bottom: none; }
-
-    details {
-      background: rgba(17, 39, 50, 0.88);
-      border: 1px solid rgba(94, 209, 190, 0.08);
-      border-radius: 18px;
-      padding: 12px 14px;
-    }
-
-    summary {
-      cursor: pointer;
-      color: var(--text);
-      font-weight: 700;
-    }
+    .nav-item.active { background: rgba(105, 210, 192, 0.12); color: var(--accent); }
 
     .toast {
-      position: sticky;
-      bottom: 16px;
-      margin-top: 16px;
+      position: fixed;
+      left: 16px;
+      right: 16px;
+      bottom: 148px;
+      z-index: 40;
+      display: none;
       padding: 14px 16px;
       border-radius: 18px;
-      background: rgba(255, 130, 100, 0.16);
-      border: 1px solid rgba(255, 130, 100, 0.24);
-      color: #ffd6cd;
-      display: none;
+      background: rgba(255, 140, 105, 0.95);
+      color: white;
+      box-shadow: 0 18px 34px rgba(0, 0, 0, 0.3);
     }
 
     .toast.show { display: block; }
 
+    @media (max-width: 720px) {
+      .speaker-grid, .field-grid, .transcript-entry.processed { grid-template-columns: 1fr; }
+      h1 { max-width: 100%; }
+    }
+
     @media (max-width: 540px) {
-      .status { grid-template-columns: 1fr; }
-      .record-btn { width: 148px; height: 148px; }
+      .shell { padding-left: 12px; padding-right: 12px; }
+      .hero-top { flex-direction: column; }
+      .status-chip { font-size: 0.67rem; }
     }
   </style>
 </head>
 <body>
+  <header class="topbar">
+    <div class="topbar-timer" id="recordingTimer">00:00:00</div>
+    <div class="status-group">
+      <div class="status-chip" id="connectionChip"><span class="status-dot"></span><span>Connection</span><strong id="connectionState">Connecting</strong></div>
+      <div class="status-chip" id="sessionChip"><span class="status-dot"></span><span>Session</span><strong id="sessionState">Ready</strong></div>
+    </div>
+  </header>
+
   <main class="shell">
     <section class="hero">
-      <div class="kicker">ECOSOC / Canada</div>
-      <h1>Live debate support without leaving the floor.</h1>
-      <p class="subtitle">
-        Capture the room, keep a rolling transcript, and surface fast response angles while the debate moves.
+      <div class="hero-top">
+        <div class="hero-lockup">
+          <div class="country-badge" id="delegateBadge">CA</div>
+          <div>
+            <div class="eyebrow" id="heroEyebrow">ECOSOC / Canada</div>
+            <div class="meta-label" id="heroAgendaLabel">Agenda</div>
+          </div>
+        </div>
+        <div class="pill-row">
+          <div class="hero-pill" id="heroMode">Live raw transcript</div>
+          <div class="hero-pill" id="heroTone">Awaiting insight</div>
+        </div>
+      </div>
+      <h1>Stay on the floor. Keep the room mapped.</h1>
+      <p class="hero-copy">
+        Stream raw transcript immediately, get live response angles while debate is moving, and let background processing replace the transcript with labeled segments after recording stops.
       </p>
     </section>
 
-    <section class="card status">
-      <div class="stat">
-        <div class="stat-label">Connection</div>
-        <div class="stat-value" id="connectionState">Connecting</div>
-      </div>
-      <div class="stat">
-        <div class="stat-label">Session</div>
-        <div class="stat-value" id="sessionState">Idle</div>
-      </div>
-      <div class="stat">
-        <div class="stat-label">Timer</div>
-        <div class="stat-value" id="timer">00:00</div>
+    <div class="processing-banner" id="processingBanner"></div>
+
+    <section class="view active" id="insights-view">
+      <div class="stack">
+        <article class="card">
+          <div class="card-inner">
+            <div class="section-head">
+              <div class="section-title"><span class="icon"><svg viewBox="0 0 20 20" fill="currentColor"><circle cx="10" cy="10" r="4"></circle></svg></span><span>Current Speaker</span></div>
+              <div class="meta-label" id="speakerConfidence">Best-effort inference</div>
+            </div>
+            <div class="speaker-grid">
+              <div class="panel">
+                <div class="speaker-head">
+                  <div class="avatar" id="speakerAvatar">?</div>
+                  <div>
+                    <div class="speaker-name" id="currentSpeakerName">Unknown speaker</div>
+                    <div class="meta-label">Live inference from transcript</div>
+                  </div>
+                </div>
+                <div class="body-copy" id="currentSpeakerPosition">The app will infer the current speaker's position once enough transcript arrives.</div>
+              </div>
+              <div class="panel">
+                <div class="meta-label">Alignment and claim</div>
+                <div class="badge-row" style="margin-top: 10px;">
+                  <span class="signal-badge unclear" id="alignmentBadge">Unclear</span>
+                  <span class="tone-badge" id="toneBadge">Awaiting tone</span>
+                </div>
+                <div class="body-copy" id="speakerKeyClaim" style="margin-top: 12px;">No claim extracted yet.</div>
+              </div>
+            </div>
+          </div>
+        </article>
+
+        <article class="card">
+          <div class="card-inner">
+            <div class="section-head">
+              <div class="section-title"><span class="icon"><svg viewBox="0 0 20 20" fill="currentColor"><circle cx="10" cy="10" r="4"></circle></svg></span><span>Smart Insights</span></div>
+              <span class="mode-badge" id="insightModeBadge">Live</span>
+            </div>
+            <div class="subsection">
+              <div class="subhead">Speaker Position</div>
+              <div class="body-copy" id="speakerPositionCopy">Position analysis will appear here once speech is flowing.</div>
+            </div>
+            <div class="subsection">
+              <div class="subhead accent">My Position</div>
+              <div class="body-copy" id="myPositionCopy"></div>
+            </div>
+            <div class="subsection">
+              <div class="subhead accent">Suggested Responses</div>
+              <div class="pill-row" id="responsePills"></div>
+            </div>
+            <div class="subsection">
+              <div class="subhead warn">Counter Arguments</div>
+              <div class="pill-row" id="pressurePills"></div>
+            </div>
+            <div class="subsection">
+              <div class="subhead">Resolutions To Cite</div>
+              <div class="pill-row" id="citationPills"></div>
+            </div>
+          </div>
+        </article>
+
+        <article class="card">
+          <div class="card-inner">
+            <div class="section-head">
+              <div class="section-title"><span class="icon"><svg viewBox="0 0 20 20" fill="currentColor"><circle cx="10" cy="10" r="4"></circle></svg></span><span>Recent Insight History</span></div>
+              <div class="meta-label" id="historyCount">0 items</div>
+            </div>
+            <div class="timeline" id="historyList"></div>
+          </div>
+        </article>
       </div>
     </section>
 
-    <section class="card control">
-      <div class="record-shell">
-        <button class="record-btn" id="recordButton" type="button">Record</button>
-      </div>
-      <div class="hint" id="recorderHint">
-        Grant microphone access, then tap record when the moderated caucus starts.
+    <section class="view" id="transcript-view">
+      <div class="stack">
+        <article class="card">
+          <div class="card-inner">
+            <div class="section-head">
+              <div>
+                <div class="section-title"><span class="icon"><svg viewBox="0 0 20 20" fill="currentColor"><circle cx="10" cy="10" r="4"></circle></svg></span><span>Transcript</span></div>
+                <div class="meta-label" id="transcriptCount">0 lines</div>
+              </div>
+              <span class="mode-badge" id="transcriptModeBadge">Live raw transcript</span>
+            </div>
+            <div class="helper-box" style="margin-bottom: 14px;">
+              Raw text streams immediately while you are recording. After you stop, the backend continues processing in the background and replaces the transcript here with labeled segments if it can.
+            </div>
+            <div class="transcript-list" id="transcriptList"></div>
+          </div>
+        </article>
       </div>
     </section>
 
-    <section class="card insight">
-      <div class="section-title">
-        <strong>Current Insight</strong>
-        <span class="tag" id="toneTag">Awaiting analysis</span>
+    <section class="view" id="settings-view">
+      <div class="stack">
+        <article class="card">
+          <div class="card-inner">
+            <div class="section-head">
+              <div class="section-title"><span class="icon"><svg viewBox="0 0 20 20" fill="currentColor"><circle cx="10" cy="10" r="4"></circle></svg></span><span>Session Settings</span></div>
+              <div class="meta-label">Saved to shared context</div>
+            </div>
+            <form class="form-grid" id="settingsForm">
+              <div class="field-grid">
+                <div><label for="committeeNameInput">Committee</label><input id="committeeNameInput" type="text" /></div>
+                <div><label for="agendaTitleInput">Agenda</label><input id="agendaTitleInput" type="text" /></div>
+                <div><label for="delegateCountryNameInput">Country</label><input id="delegateCountryNameInput" type="text" /></div>
+                <div><label for="delegateCountryCodeInput">Country Code</label><input id="delegateCountryCodeInput" type="text" maxlength="3" /></div>
+              </div>
+              <div><label for="preferredToneInput">Preferred Speaking Tone</label><input id="preferredToneInput" type="text" /></div>
+              <div><label for="countryPositionInput">Official Position Statement</label><textarea id="countryPositionInput"></textarea></div>
+              <div><label for="keyArgumentsInput">Key Arguments, One Per Line</label><textarea id="keyArgumentsInput"></textarea></div>
+              <div><label for="blocPositionsInput">Bloc Positions, One Per Line As Country: Position</label><textarea id="blocPositionsInput"></textarea></div>
+              <div><label for="additionalContextInput">Additional Context</label><textarea id="additionalContextInput"></textarea></div>
+              <div class="helper-box">
+                Keep the position statement concise enough for live reuse. Put factual material or citations in key arguments, and reserve additional context for alliances, tensions, and committee-specific instructions.
+              </div>
+              <button class="save-button" type="submit"><span>Save Settings</span></button>
+            </form>
+          </div>
+        </article>
       </div>
-      <div class="insight-copy" id="insightSummary">
-        Once enough speech arrives, the latest position read and response options will appear here.
-      </div>
-      <div id="responsePills" class="pill-row"></div>
-      <div id="pressurePills" class="pill-row"></div>
     </section>
-
-    <section class="card transcript">
-      <div class="section-title">
-        <strong>Live Transcript</strong>
-        <span class="muted" id="transcriptCount">0 lines</span>
-      </div>
-      <div class="scroll" id="transcriptList"></div>
-    </section>
-
-    <section class="card history">
-      <div class="section-title">
-        <strong>Insight History</strong>
-        <span class="muted" id="historyCount">0 items</span>
-      </div>
-      <div id="historyList"></div>
-    </section>
-
-    <div class="toast" id="toast"></div>
   </main>
+
+  <button class="record-button" id="recordButton" type="button"><span id="recordButtonText">Start Recording</span></button>
+
+  <nav class="bottom-nav">
+    <button class="nav-item active" type="button" data-view="insights"><span>Insights</span></button>
+    <button class="nav-item" type="button" data-view="transcript"><span>Transcript</span></button>
+    <button class="nav-item" type="button" data-view="settings"><span>Settings</span></button>
+  </nav>
+
+  <div class="toast" id="toast"></div>
 
   <script src="/config.js"></script>
   <script>
     const runtimeConfig = window.__APP_CONFIG__ || {};
 
+    const DEFAULT_CONTEXT = {
+      committee_name: "ECOSOC",
+      agenda_title: "Global Unemployment in the Context of Human Labor Replacement by AI",
+      delegate_country_name: "Canada",
+      delegate_country_code: "ca",
+      canada_position: "",
+      key_arguments: [],
+      bloc_positions: {},
+      preferred_tone: "Diplomatic and precise",
+      additional_context: ""
+    };
+
+    const DEFAULT_INSIGHT = {
+      speaker_country_or_bloc: "",
+      speaker_position: "",
+      speaker_key_claim: "",
+      speaker_tone: "",
+      alignment_with_canada: "",
+      canada_responses: [],
+      clauses_to_cite: [],
+      pressure_points: []
+    };
+
     const state = {
       socket: null,
+      socketConnectPromise: null,
       mediaStream: null,
       audioContext: null,
       sourceNode: null,
@@ -316,28 +705,65 @@
       pendingPcmChunks: [],
       pendingPcmBytes: 0,
       isRecording: false,
+      isProcessing: false,
+      processedTranscriptReady: false,
       sessionId: null,
       chunkDurationMs: 3000,
       timerHandle: null,
       startedAt: null,
-      transcriptLines: [],
-      insightHistory: []
+      rawTranscriptLines: [],
+      processedTranscript: null,
+      insightHistory: [],
+      currentInsight: { ...DEFAULT_INSIGHT },
+      sessionContext: { ...DEFAULT_CONTEXT },
+      connectionState: "Connecting",
+      sessionState: "Ready",
+      processingMessage: "",
+      reconnectHandle: null
     };
 
     const els = {
+      recordingTimer: document.getElementById("recordingTimer"),
+      connectionChip: document.getElementById("connectionChip"),
+      sessionChip: document.getElementById("sessionChip"),
       connectionState: document.getElementById("connectionState"),
       sessionState: document.getElementById("sessionState"),
-      timer: document.getElementById("timer"),
-      recordButton: document.getElementById("recordButton"),
-      recorderHint: document.getElementById("recorderHint"),
-      transcriptList: document.getElementById("transcriptList"),
-      transcriptCount: document.getElementById("transcriptCount"),
-      toneTag: document.getElementById("toneTag"),
-      insightSummary: document.getElementById("insightSummary"),
+      delegateBadge: document.getElementById("delegateBadge"),
+      heroEyebrow: document.getElementById("heroEyebrow"),
+      heroAgendaLabel: document.getElementById("heroAgendaLabel"),
+      heroMode: document.getElementById("heroMode"),
+      heroTone: document.getElementById("heroTone"),
+      processingBanner: document.getElementById("processingBanner"),
+      speakerConfidence: document.getElementById("speakerConfidence"),
+      speakerAvatar: document.getElementById("speakerAvatar"),
+      currentSpeakerName: document.getElementById("currentSpeakerName"),
+      currentSpeakerPosition: document.getElementById("currentSpeakerPosition"),
+      alignmentBadge: document.getElementById("alignmentBadge"),
+      toneBadge: document.getElementById("toneBadge"),
+      speakerKeyClaim: document.getElementById("speakerKeyClaim"),
+      insightModeBadge: document.getElementById("insightModeBadge"),
+      speakerPositionCopy: document.getElementById("speakerPositionCopy"),
+      myPositionCopy: document.getElementById("myPositionCopy"),
       responsePills: document.getElementById("responsePills"),
       pressurePills: document.getElementById("pressurePills"),
-      historyList: document.getElementById("historyList"),
+      citationPills: document.getElementById("citationPills"),
       historyCount: document.getElementById("historyCount"),
+      historyList: document.getElementById("historyList"),
+      transcriptCount: document.getElementById("transcriptCount"),
+      transcriptModeBadge: document.getElementById("transcriptModeBadge"),
+      transcriptList: document.getElementById("transcriptList"),
+      settingsForm: document.getElementById("settingsForm"),
+      committeeNameInput: document.getElementById("committeeNameInput"),
+      agendaTitleInput: document.getElementById("agendaTitleInput"),
+      delegateCountryNameInput: document.getElementById("delegateCountryNameInput"),
+      delegateCountryCodeInput: document.getElementById("delegateCountryCodeInput"),
+      preferredToneInput: document.getElementById("preferredToneInput"),
+      countryPositionInput: document.getElementById("countryPositionInput"),
+      keyArgumentsInput: document.getElementById("keyArgumentsInput"),
+      blocPositionsInput: document.getElementById("blocPositionsInput"),
+      additionalContextInput: document.getElementById("additionalContextInput"),
+      recordButton: document.getElementById("recordButton"),
+      recordButtonText: document.getElementById("recordButtonText"),
       toast: document.getElementById("toast")
     };
 
@@ -347,54 +773,94 @@
 
     function getApiBaseUrl() {
       const configured = trimTrailingSlash(runtimeConfig.apiBaseUrl);
-      if (configured) return configured;
-      return `${window.location.protocol}//${window.location.hostname}:8000`;
+      return configured || `${window.location.protocol}//${window.location.hostname}:8000`;
     }
 
     function getWsBaseUrl() {
       const configured = trimTrailingSlash(runtimeConfig.wsBaseUrl);
-      if (configured) return configured;
-      const apiBaseUrl = getApiBaseUrl();
-      return apiBaseUrl.replace(/^http/, "ws");
+      return configured || getApiBaseUrl().replace(/^http/, "ws");
     }
 
     function buildApiUrl(path) {
       return `${getApiBaseUrl()}${path}`;
     }
 
-    async function loadConfig() {
-      try {
-        const response = await fetch(buildApiUrl("/app-config"));
-        if (response.ok) {
-          const payload = await response.json();
-          if (typeof payload.chunk_duration_ms === "number") {
-            state.chunkDurationMs = payload.chunk_duration_ms;
-          }
-        }
-      } catch (error) {
-        console.error("Config fetch failed", error);
-      }
+    function normalizeContext(value) {
+      const context = { ...DEFAULT_CONTEXT, ...(value || {}) };
+      context.delegate_country_name = String(context.delegate_country_name || "Canada").trim();
+      context.delegate_country_code = String(context.delegate_country_code || "ca").trim().toLowerCase();
+      context.committee_name = String(context.committee_name || "ECOSOC").trim();
+      context.agenda_title = String(context.agenda_title || DEFAULT_CONTEXT.agenda_title).trim();
+      context.canada_position = String(context.canada_position || "").trim();
+      context.preferred_tone = String(context.preferred_tone || "").trim();
+      context.additional_context = String(context.additional_context || "").trim();
+      context.key_arguments = Array.isArray(context.key_arguments) ? context.key_arguments.filter(Boolean) : [];
+      context.bloc_positions = context.bloc_positions && typeof context.bloc_positions === "object" ? context.bloc_positions : {};
+      return context;
+    }
+
+    function normalizeInsight(value) {
+      const insight = { ...DEFAULT_INSIGHT, ...(value || {}) };
+      ["speaker_country_or_bloc", "speaker_position", "speaker_key_claim", "speaker_tone", "alignment_with_canada"].forEach((key) => {
+        insight[key] = typeof insight[key] === "string" ? insight[key].trim() : "";
+      });
+      ["canada_responses", "clauses_to_cite", "pressure_points"].forEach((key) => {
+        insight[key] = Array.isArray(insight[key]) ? insight[key].filter(Boolean) : [];
+      });
+      return insight;
+    }
+
+    function getInitials(value) {
+      const text = String(value || "").trim();
+      if (!text) return "?";
+      return text.split(/\s+/).slice(0, 2).map((part) => part[0]).join("").toUpperCase();
+    }
+
+    function parseBlocPositions(value) {
+      const positions = {};
+      value.split(/\r?\n/).forEach((line) => {
+        const cleaned = line.trim();
+        if (!cleaned) return;
+        const separatorIndex = cleaned.indexOf(":");
+        if (separatorIndex === -1) return;
+        const key = cleaned.slice(0, separatorIndex).trim();
+        const entry = cleaned.slice(separatorIndex + 1).trim();
+        if (key && entry) positions[key] = entry;
+      });
+      return positions;
+    }
+
+    function formatBlocPositions(value) {
+      return Object.entries(value || {}).map(([key, entry]) => `${key}: ${entry}`).join("\n");
     }
 
     function showToast(message) {
       els.toast.textContent = message;
       els.toast.classList.add("show");
       clearTimeout(showToast.handle);
-      showToast.handle = setTimeout(() => els.toast.classList.remove("show"), 4200);
+      showToast.handle = setTimeout(() => els.toast.classList.remove("show"), 4000);
     }
 
-    function setConnectionState(text) { els.connectionState.textContent = text; }
-    function setSessionState(text) { els.sessionState.textContent = text; }
+    function setView(viewName) {
+      document.querySelectorAll(".view").forEach((view) => {
+        view.classList.toggle("active", view.id === `${viewName}-view`);
+      });
+      document.querySelectorAll(".nav-item").forEach((button) => {
+        button.classList.toggle("active", button.dataset.view === viewName);
+      });
+    }
+
+    function formatDuration(totalSeconds) {
+      const hours = String(Math.floor(totalSeconds / 3600)).padStart(2, "0");
+      const minutes = String(Math.floor((totalSeconds % 3600) / 60)).padStart(2, "0");
+      const seconds = String(totalSeconds % 60).padStart(2, "0");
+      return `${hours}:${minutes}:${seconds}`;
+    }
 
     function updateTimer() {
-      if (!state.startedAt) {
-        els.timer.textContent = "00:00";
-        return;
-      }
-      const totalSeconds = Math.floor((Date.now() - state.startedAt) / 1000);
-      const minutes = String(Math.floor(totalSeconds / 60)).padStart(2, "0");
-      const seconds = String(totalSeconds % 60).padStart(2, "0");
-      els.timer.textContent = `${minutes}:${seconds}`;
+      els.recordingTimer.textContent = state.startedAt
+        ? formatDuration(Math.floor((Date.now() - state.startedAt) / 1000))
+        : "00:00:00";
     }
 
     function startTimer() {
@@ -410,106 +876,195 @@
       updateTimer();
     }
 
-    function renderTranscript() {
-      els.transcriptList.innerHTML = "";
-      state.transcriptLines.forEach((line) => {
-        const row = document.createElement("div");
-        row.className = "transcript-line";
-        row.textContent = line;
-        els.transcriptList.appendChild(row);
-      });
-      els.transcriptCount.textContent = `${state.transcriptLines.length} line${state.transcriptLines.length === 1 ? "" : "s"}`;
-      els.transcriptList.scrollTop = els.transcriptList.scrollHeight;
+    function applyStatus() {
+      els.connectionState.textContent = state.connectionState;
+      els.connectionChip.classList.toggle("connected", state.connectionState === "Connected");
+      els.sessionState.textContent = state.sessionState;
+      els.sessionChip.classList.remove("recording", "processing");
+      if (state.isRecording) {
+        els.sessionChip.classList.add("recording");
+      } else if (state.isProcessing) {
+        els.sessionChip.classList.add("processing");
+      }
+
+      let label = "Start Recording";
+      if (state.isRecording) label = "Stop Recording";
+      if (state.isProcessing) label = "Processing Transcript";
+      els.recordButtonText.textContent = label;
+      els.recordButton.classList.toggle("stop", state.isRecording);
+      els.recordButton.classList.toggle("processing", state.isProcessing);
+      els.recordButton.disabled = state.isProcessing;
     }
 
-    function renderPills(target, items) {
+    function renderContext() {
+      const context = state.sessionContext;
+      els.delegateBadge.textContent = getInitials(context.delegate_country_code || context.delegate_country_name);
+      els.heroEyebrow.textContent = `${context.committee_name || "ECOSOC"} / ${context.delegate_country_name || "Canada"}`;
+      els.heroAgendaLabel.textContent = context.agenda_title || DEFAULT_CONTEXT.agenda_title;
+      els.myPositionCopy.textContent = context.canada_position || "Add your position in settings so analysis has a baseline.";
+
+      els.committeeNameInput.value = context.committee_name || "";
+      els.agendaTitleInput.value = context.agenda_title || "";
+      els.delegateCountryNameInput.value = context.delegate_country_name || "";
+      els.delegateCountryCodeInput.value = context.delegate_country_code || "";
+      els.preferredToneInput.value = context.preferred_tone || "";
+      els.countryPositionInput.value = context.canada_position || "";
+      els.keyArgumentsInput.value = (context.key_arguments || []).join("\n");
+      els.blocPositionsInput.value = formatBlocPositions(context.bloc_positions);
+      els.additionalContextInput.value = context.additional_context || "";
+    }
+
+    function alignmentMeta(value) {
+      const normalized = String(value || "").trim().toLowerCase();
+      if (normalized === "aligned") return { label: "Aligned", className: "aligned" };
+      if (normalized === "partial") return { label: "Partial", className: "partial" };
+      if (normalized === "opposed") return { label: "Opposed", className: "opposed" };
+      return { label: "Unclear", className: "unclear" };
+    }
+
+    function renderPills(target, items, variant) {
       target.innerHTML = "";
-      items.forEach((item) => {
+      const values = items && items.length ? items : ["Awaiting live analysis."];
+      values.forEach((item) => {
         const pill = document.createElement("div");
-        pill.className = "pill";
+        pill.className = `pill${variant ? ` ${variant}` : ""}`;
         pill.textContent = item;
         target.appendChild(pill);
       });
     }
 
-    function renderInsight(payload) {
-      const summary = [
-        payload.speaker_position ? `Position: ${payload.speaker_position}` : "",
-        payload.speaker_key_claim ? `Key claim: ${payload.speaker_key_claim}` : ""
-      ].filter(Boolean).join("\n\n");
+    function renderInsights() {
+      const insight = normalizeInsight(state.currentInsight);
+      const alignment = alignmentMeta(insight.alignment_with_canada);
 
-      els.toneTag.textContent = payload.speaker_tone || "Insight ready";
-      els.insightSummary.textContent = summary || "Insight received.";
-      renderPills(els.responsePills, payload.canada_responses || []);
-      renderPills(els.pressurePills, payload.pressure_points || []);
-    }
+      els.speakerAvatar.textContent = getInitials(insight.speaker_country_or_bloc || "?");
+      els.currentSpeakerName.textContent = insight.speaker_country_or_bloc || "Unknown speaker";
+      els.currentSpeakerPosition.textContent = insight.speaker_position || "The app will infer the current speaker's position once enough transcript arrives.";
+      els.speakerKeyClaim.textContent = insight.speaker_key_claim || "No claim extracted yet.";
+      els.speakerPositionCopy.textContent = insight.speaker_position || "Position analysis will appear here once speech is flowing.";
+      els.speakerConfidence.textContent = insight.speaker_country_or_bloc ? "Best-effort inference" : "Waiting for evidence";
+      els.alignmentBadge.textContent = alignment.label;
+      els.alignmentBadge.className = `signal-badge ${alignment.className}`;
+      els.toneBadge.textContent = insight.speaker_tone || "Awaiting tone";
+      els.heroTone.textContent = insight.speaker_tone || "Awaiting insight";
+      els.insightModeBadge.textContent = state.isRecording ? "Live" : state.processedTranscriptReady ? "Post-session" : "Standby";
 
-    function renderHistory() {
+      renderPills(els.responsePills, insight.canada_responses);
+      renderPills(els.pressurePills, insight.pressure_points, "warn");
+      renderPills(els.citationPills, insight.clauses_to_cite);
+
+      const history = state.insightHistory.slice(0, 6);
+      els.historyCount.textContent = `${history.length} item${history.length === 1 ? "" : "s"}`;
       els.historyList.innerHTML = "";
-      state.insightHistory.forEach((entry, index) => {
-        const item = document.createElement("details");
-        if (index === 0) item.open = true;
-        const summary = document.createElement("summary");
-        summary.textContent = entry.speaker_key_claim || `Insight ${state.insightHistory.length - index}`;
+      if (!history.length) {
+        const empty = document.createElement("div");
+        empty.className = "timeline-item";
+        empty.textContent = "No insights yet. Start recording and let the transcript accumulate.";
+        els.historyList.appendChild(empty);
+        return;
+      }
+      history.forEach((entry) => {
+        const item = document.createElement("div");
+        item.className = "timeline-item";
+        const title = document.createElement("strong");
+        title.textContent = entry.speaker_key_claim || entry.speaker_country_or_bloc || "Live insight";
         const body = document.createElement("div");
-        body.className = "insight-copy";
-        body.style.marginTop = "10px";
-        body.textContent = [
-          entry.speaker_position ? `Position: ${entry.speaker_position}` : "",
-          entry.speaker_tone ? `Tone: ${entry.speaker_tone}` : "",
-          entry.canada_responses?.length ? `Responses: ${entry.canada_responses.join(" | ")}` : "",
-          entry.pressure_points?.length ? `Pressure points: ${entry.pressure_points.join(" | ")}` : "",
-          entry.clauses_to_cite?.length ? `Clauses to cite: ${entry.clauses_to_cite.join(" | ")}` : ""
-        ].filter(Boolean).join("\n\n");
-        item.appendChild(summary);
+        body.className = "body-copy";
+        body.textContent = entry.canada_responses && entry.canada_responses.length
+          ? entry.canada_responses.slice(0, 2).join(" | ")
+          : entry.speaker_position || "Insight captured.";
+        item.appendChild(title);
         item.appendChild(body);
         els.historyList.appendChild(item);
       });
-      els.historyCount.textContent = `${state.insightHistory.length} item${state.insightHistory.length === 1 ? "" : "s"}`;
     }
 
-    function buildSocketUrl() {
-      return `${getWsBaseUrl()}/ws/stream`;
+    function renderTranscript() {
+      els.transcriptList.innerHTML = "";
+      if (state.processedTranscript && Array.isArray(state.processedTranscript.segments) && state.processedTranscript.segments.length) {
+        state.processedTranscript.segments.forEach((segment) => {
+          const row = document.createElement("div");
+          row.className = "transcript-entry processed";
+          const speaker = document.createElement("div");
+          speaker.className = "speaker-tag";
+          speaker.innerHTML = `<span class="avatar">${getInitials(segment.speaker_label || "Speaker")}</span><span>${segment.speaker_label || "Speaker"}</span>`;
+          const text = document.createElement("div");
+          text.textContent = segment.text || "";
+          row.appendChild(speaker);
+          row.appendChild(text);
+          els.transcriptList.appendChild(row);
+        });
+        els.transcriptCount.textContent = `${state.processedTranscript.segments.length} labeled segment${state.processedTranscript.segments.length === 1 ? "" : "s"}`;
+        els.transcriptModeBadge.textContent = state.processedTranscript.mode === "processed" ? "Processed transcript" : "Raw transcript fallback";
+        els.heroMode.textContent = state.processedTranscript.mode === "processed" ? "Processed transcript ready" : "Raw transcript fallback";
+        return;
+      }
+
+      if (!state.rawTranscriptLines.length) {
+        const empty = document.createElement("div");
+        empty.className = "transcript-entry";
+        empty.textContent = "Transcript will appear here as soon as the backend starts receiving audio.";
+        els.transcriptList.appendChild(empty);
+      } else {
+        state.rawTranscriptLines.forEach((line) => {
+          const row = document.createElement("div");
+          row.className = "transcript-entry";
+          row.textContent = line;
+          els.transcriptList.appendChild(row);
+        });
+      }
+
+      els.transcriptCount.textContent = `${state.rawTranscriptLines.length} line${state.rawTranscriptLines.length === 1 ? "" : "s"}`;
+      els.transcriptModeBadge.textContent = state.isProcessing ? "Processing labels" : "Live raw transcript";
+      els.heroMode.textContent = state.isProcessing ? "Processing labels" : "Live raw transcript";
+    }
+
+    function renderProcessingBanner() {
+      els.processingBanner.classList.toggle("show", Boolean(state.processingMessage));
+      els.processingBanner.classList.toggle("ready", state.processedTranscriptReady);
+      els.processingBanner.textContent = state.processingMessage;
+    }
+
+    function resetLiveSession() {
+      state.rawTranscriptLines = [];
+      state.processedTranscript = null;
+      state.processedTranscriptReady = false;
+      state.currentInsight = { ...DEFAULT_INSIGHT };
+      state.insightHistory = [];
+      state.processingMessage = "";
+      renderInsights();
+      renderTranscript();
+      renderProcessingBanner();
     }
 
     function downsampleBuffer(buffer, inputSampleRate, outputSampleRate) {
-      if (outputSampleRate >= inputSampleRate) {
-        return buffer.slice();
-      }
-
-      const sampleRateRatio = inputSampleRate / outputSampleRate;
-      const newLength = Math.round(buffer.length / sampleRateRatio);
-      const result = new Float32Array(newLength);
+      if (outputSampleRate >= inputSampleRate) return buffer.slice();
+      const ratio = inputSampleRate / outputSampleRate;
+      const result = new Float32Array(Math.round(buffer.length / ratio));
       let offsetResult = 0;
       let offsetBuffer = 0;
-
       while (offsetResult < result.length) {
-        const nextOffsetBuffer = Math.round((offsetResult + 1) * sampleRateRatio);
+        const nextOffsetBuffer = Math.round((offsetResult + 1) * ratio);
         let total = 0;
         let count = 0;
-
         for (let index = offsetBuffer; index < nextOffsetBuffer && index < buffer.length; index += 1) {
           total += buffer[index];
           count += 1;
         }
-
         result[offsetResult] = count ? total / count : 0;
         offsetResult += 1;
         offsetBuffer = nextOffsetBuffer;
       }
-
       return result;
     }
 
     function floatTo16BitPcm(float32Array) {
       const buffer = new ArrayBuffer(float32Array.length * 2);
       const view = new DataView(buffer);
-
       for (let index = 0; index < float32Array.length; index += 1) {
         const sample = Math.max(-1, Math.min(1, float32Array[index]));
         view.setInt16(index * 2, sample < 0 ? sample * 0x8000 : sample * 0x7fff, true);
       }
-
       return buffer;
     }
 
@@ -522,15 +1077,12 @@
     function flushPcmChunks() {
       if (!state.pendingPcmBytes) return;
       if (!state.socket || state.socket.readyState !== WebSocket.OPEN) return;
-
       const merged = new Uint8Array(state.pendingPcmBytes);
       let offset = 0;
-
       state.pendingPcmChunks.forEach((chunk) => {
         merged.set(chunk, offset);
         offset += chunk.byteLength;
       });
-
       state.pendingPcmChunks = [];
       state.pendingPcmBytes = 0;
       state.socket.send(merged.buffer);
@@ -539,107 +1091,167 @@
     function stopAudioPipeline() {
       clearInterval(state.flushHandle);
       state.flushHandle = null;
-
       if (state.processorNode) {
         state.processorNode.onaudioprocess = null;
         state.processorNode.disconnect();
         state.processorNode = null;
       }
-
       if (state.sourceNode) {
         state.sourceNode.disconnect();
         state.sourceNode = null;
       }
-
       if (state.monitorGainNode) {
         state.monitorGainNode.disconnect();
         state.monitorGainNode = null;
       }
-
       if (state.audioContext) {
         state.audioContext.close().catch(() => {});
         state.audioContext = null;
       }
-
       state.pendingPcmChunks = [];
       state.pendingPcmBytes = 0;
     }
 
-    function connectSocket() {
-      if (state.socket && [WebSocket.OPEN, WebSocket.CONNECTING].includes(state.socket.readyState)) return;
-      const socket = new WebSocket(buildSocketUrl());
-      socket.binaryType = "arraybuffer";
-
-      socket.addEventListener("open", () => {
-        state.socket = socket;
-        setConnectionState("Connected");
-      });
-
-      socket.addEventListener("close", () => {
-        setConnectionState("Disconnected");
-        state.socket = null;
-        if (state.isRecording) showToast("Connection lost. Stop and reconnect before recording again.");
-        setTimeout(connectSocket, 1500);
-      });
-
-      socket.addEventListener("error", () => showToast("WebSocket error."));
-
-      socket.addEventListener("message", (event) => {
-        let payload;
-        try {
-          payload = JSON.parse(event.data);
-        } catch (error) {
-          console.error("Failed to parse socket payload", error);
-          return;
-        }
-
-        if (payload.type === "session_started") {
-          state.sessionId = payload.session_id || null;
-          if (typeof payload.chunk_duration_ms === "number") state.chunkDurationMs = payload.chunk_duration_ms;
-          return;
-        }
-
-        if (payload.type === "transcript") {
-          state.transcriptLines.push(payload.text);
-          renderTranscript();
-          return;
-        }
-
-        if (payload.type === "insight") {
-          state.insightHistory.unshift(payload);
-          renderInsight(payload);
-          renderHistory();
-          return;
-        }
-
-        if (payload.type === "error") {
-          showToast(payload.message || "Unknown error.");
-        }
-      });
-    }
-
     async function ensureMicrophone() {
-      if (state.mediaStream && state.mediaStream.getTracks().some((track) => track.readyState === "live")) {
-        return state.mediaStream;
-      }
-      state.mediaStream = null;
+      if (state.mediaStream && state.mediaStream.getTracks().some((track) => track.readyState === "live")) return state.mediaStream;
       state.mediaStream = await navigator.mediaDevices.getUserMedia({ audio: true });
       return state.mediaStream;
     }
 
-    async function startRecording() {
-      if (!state.socket || state.socket.readyState !== WebSocket.OPEN) {
-        showToast("Socket is not connected yet.");
-        connectSocket();
+    function scheduleReconnect() {
+      clearTimeout(state.reconnectHandle);
+      state.reconnectHandle = setTimeout(() => connectSocket().catch(() => {}), 1500);
+    }
+
+    function connectSocket() {
+      if (state.socket && [WebSocket.OPEN, WebSocket.CONNECTING].includes(state.socket.readyState)) return Promise.resolve();
+      if (state.socketConnectPromise) return state.socketConnectPromise;
+
+      state.connectionState = "Connecting";
+      applyStatus();
+
+      state.socketConnectPromise = new Promise((resolve) => {
+        const socket = new WebSocket(`${getWsBaseUrl()}/ws/stream`);
+        socket.binaryType = "arraybuffer";
+
+        socket.addEventListener("open", () => {
+          state.socket = socket;
+          state.connectionState = "Connected";
+          state.socketConnectPromise = null;
+          applyStatus();
+          resolve();
+        });
+
+        socket.addEventListener("close", () => {
+          state.socket = null;
+          state.socketConnectPromise = null;
+          state.connectionState = "Disconnected";
+          if (state.isRecording) {
+            state.isRecording = false;
+            state.isProcessing = false;
+            state.sessionState = "Interrupted";
+            stopAudioPipeline();
+            stopTimer();
+            showToast("Connection lost during recording.");
+          } else {
+            state.sessionState = state.processedTranscriptReady ? "Ready" : "Standby";
+          }
+          applyStatus();
+          scheduleReconnect();
+        });
+
+        socket.addEventListener("error", () => showToast("WebSocket error."));
+        socket.addEventListener("message", (event) => handleSocketMessage(event.data));
+      });
+
+      return state.socketConnectPromise;
+    }
+
+    function handleSocketMessage(message) {
+      let payload;
+      try {
+        payload = JSON.parse(message);
+      } catch (error) {
+        console.error("Invalid WebSocket payload", error);
         return;
       }
+
+      if (payload.type === "session_started") {
+        state.sessionId = payload.session_id || null;
+        if (typeof payload.chunk_duration_ms === "number") state.chunkDurationMs = payload.chunk_duration_ms;
+        if (payload.session_context) {
+          state.sessionContext = normalizeContext(payload.session_context);
+          renderContext();
+        }
+        return;
+      }
+
+      if (payload.type === "transcript") {
+        state.rawTranscriptLines.push(payload.text);
+        renderTranscript();
+        return;
+      }
+
+      if (payload.type === "insight") {
+        const insight = normalizeInsight(payload);
+        state.currentInsight = insight;
+        state.insightHistory.unshift(insight);
+        renderInsights();
+        return;
+      }
+
+      if (payload.type === "processing") {
+        state.isProcessing = payload.status === "processing";
+        state.processedTranscriptReady = payload.status === "processed" || payload.status === "fallback";
+        state.processingMessage = payload.message || "";
+        state.sessionState = state.isProcessing ? "Processing" : state.processedTranscriptReady ? "Ready" : state.sessionState;
+        applyStatus();
+        renderTranscript();
+        renderProcessingBanner();
+        return;
+      }
+
+      if (payload.type === "processed_transcript") {
+        state.processedTranscript = payload.processed_transcript || null;
+        state.isProcessing = false;
+        state.processedTranscriptReady = true;
+        state.sessionState = "Ready";
+        applyStatus();
+        renderTranscript();
+        renderProcessingBanner();
+        return;
+      }
+
+      if (payload.type === "context") {
+        state.sessionContext = normalizeContext(payload.data);
+        renderContext();
+        return;
+      }
+
+      if (payload.type === "error") showToast(payload.message || "Unknown error.");
+    }
+
+    async function startRecording() {
+      try {
+        await connectSocket();
+      } catch (error) {
+        showToast("Backend connection failed.");
+        return;
+      }
+
+      if (!state.socket || state.socket.readyState !== WebSocket.OPEN) {
+        showToast("Socket is not ready yet.");
+        return;
+      }
+
       const AudioContextCtor = window.AudioContext || window.webkitAudioContext;
       if (!AudioContextCtor) {
-        showToast("Web Audio is not supported on this browser.");
+        showToast("Web Audio is not supported in this browser.");
         return;
       }
 
       try {
+        resetLiveSession();
         const stream = await ensureMicrophone();
         let audioContext;
         try {
@@ -647,6 +1259,7 @@
         } catch (error) {
           audioContext = new AudioContextCtor();
         }
+
         await audioContext.resume();
 
         const sourceNode = audioContext.createMediaStreamSource(stream);
@@ -659,35 +1272,30 @@
         state.processorNode = processorNode;
         state.monitorGainNode = monitorGainNode;
 
-        if (state.socket.readyState === WebSocket.OPEN) {
-          state.socket.send(JSON.stringify({
-            type: "audio_config",
-            data: {
-              format: "pcm_s16le",
-              sample_rate: 16000,
-              channels: 1
-            }
-          }));
-        }
+        state.socket.send(JSON.stringify({
+          type: "audio_config",
+          data: { format: "pcm_s16le", sample_rate: 16000, channels: 1 }
+        }));
 
         processorNode.onaudioprocess = (event) => {
           if (!state.isRecording) return;
-
           const input = event.inputBuffer.getChannelData(0);
           const downsampled = downsampleBuffer(input, audioContext.sampleRate, 16000);
-          const pcmBuffer = floatTo16BitPcm(downsampled);
-          queuePcmChunk(pcmBuffer);
+          queuePcmChunk(floatTo16BitPcm(downsampled));
         };
 
         sourceNode.connect(processorNode);
         processorNode.connect(monitorGainNode);
         monitorGainNode.connect(audioContext.destination);
+
         state.flushHandle = setInterval(flushPcmChunks, state.chunkDurationMs);
         state.isRecording = true;
-        els.recordButton.textContent = "Stop";
-        els.recordButton.classList.add("stop");
-        els.recorderHint.textContent = "Live transcription is running in raw audio mode. Keep the phone stable and the microphone unobstructed.";
-        setSessionState("Recording");
+        state.isProcessing = false;
+        state.processedTranscriptReady = false;
+        state.sessionState = "Recording";
+        state.processingMessage = "";
+        applyStatus();
+        renderProcessingBanner();
         startTimer();
       } catch (error) {
         console.error(error);
@@ -697,30 +1305,93 @@
     }
 
     function stopRecording() {
+      if (!state.isRecording) return;
       state.isRecording = false;
+      state.isProcessing = true;
+      state.processedTranscriptReady = false;
+      state.sessionState = "Processing";
+      state.processingMessage = "Recording stopped. Waiting for background labeling and transcript cleanup.";
+      applyStatus();
+      renderProcessingBanner();
+
       flushPcmChunks();
       stopAudioPipeline();
       if (state.mediaStream) {
         state.mediaStream.getTracks().forEach((track) => track.stop());
         state.mediaStream = null;
       }
+      stopTimer();
+
       if (state.socket && state.socket.readyState === WebSocket.OPEN) {
         state.socket.send(JSON.stringify({ type: "stop" }));
       }
-      els.recordButton.textContent = "Record";
-      els.recordButton.classList.remove("stop");
-      els.recorderHint.textContent = "Session stopped. Reconnect or record again for a new session.";
-      setSessionState("Stopped");
-      stopTimer();
     }
+
+    async function saveSettings(event) {
+      event.preventDefault();
+
+      const payload = normalizeContext({
+        committee_name: els.committeeNameInput.value,
+        agenda_title: els.agendaTitleInput.value,
+        delegate_country_name: els.delegateCountryNameInput.value,
+        delegate_country_code: els.delegateCountryCodeInput.value,
+        preferred_tone: els.preferredToneInput.value,
+        canada_position: els.countryPositionInput.value,
+        key_arguments: els.keyArgumentsInput.value.split(/\r?\n/).map((line) => line.trim()).filter(Boolean),
+        bloc_positions: parseBlocPositions(els.blocPositionsInput.value),
+        additional_context: els.additionalContextInput.value
+      });
+
+      try {
+        const response = await fetch(buildApiUrl("/context"), {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+
+        state.sessionContext = normalizeContext(await response.json());
+        renderContext();
+        if (state.socket && state.socket.readyState === WebSocket.OPEN) {
+          state.socket.send(JSON.stringify({ type: "context_update", data: state.sessionContext }));
+        }
+        showToast("Settings saved.");
+      } catch (error) {
+        console.error(error);
+        showToast("Failed to save settings.");
+      }
+    }
+
+    async function loadBootstrap() {
+      try {
+        const response = await fetch(buildApiUrl("/app-config"));
+        if (!response.ok) return;
+        const payload = await response.json();
+        if (typeof payload.chunk_duration_ms === "number") state.chunkDurationMs = payload.chunk_duration_ms;
+        if (payload.session_context) {
+          state.sessionContext = normalizeContext(payload.session_context);
+          renderContext();
+        }
+      } catch (error) {
+        console.error("Bootstrap fetch failed", error);
+      }
+    }
+
+    document.querySelectorAll(".nav-item").forEach((button) => {
+      button.addEventListener("click", () => setView(button.dataset.view));
+    });
 
     els.recordButton.addEventListener("click", async () => {
       if (state.isRecording) {
         stopRecording();
-      } else {
-        await startRecording();
+        return;
       }
+      if (state.isProcessing) return;
+      await startRecording();
     });
+
+    els.settingsForm.addEventListener("submit", saveSettings);
 
     window.addEventListener("beforeunload", () => {
       stopAudioPipeline();
@@ -730,11 +1401,16 @@
 
     if ("serviceWorker" in navigator) {
       window.addEventListener("load", () => {
-        navigator.serviceWorker.register("/sw.js").catch((error) => console.error("SW registration failed", error));
+        navigator.serviceWorker.register("/sw.js").catch((error) => console.error("Service worker registration failed", error));
       });
     }
 
-    loadConfig().then(connectSocket);
+    renderContext();
+    renderInsights();
+    renderTranscript();
+    renderProcessingBanner();
+    applyStatus();
+    loadBootstrap().then(() => connectSocket().catch(() => {}));
   </script>
 </body>
 </html>

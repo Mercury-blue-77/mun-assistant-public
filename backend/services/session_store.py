@@ -11,20 +11,57 @@ from config import DEFAULT_CONTEXT_FILE
 from db import get_pool
 
 
+DEFAULT_CONTEXT: dict[str, Any] = {
+    "committee_name": "ECOSOC",
+    "agenda_title": "Global Unemployment in the Context of Human Labor Replacement by AI",
+    "delegate_country_name": "Canada",
+    "delegate_country_code": "ca",
+    "canada_position": (
+        "Canada supports managed technological transition with strong social safety nets, "
+        "advocates for international AI governance frameworks, and emphasises reskilling "
+        "and lifelong learning programs."
+    ),
+    "key_arguments": [],
+    "bloc_positions": {},
+    "preferred_tone": "Diplomatic and precise",
+    "additional_context": "",
+}
+
+
 def _utcnow() -> datetime:
     return datetime.now(timezone.utc)
 
 
 def _load_seed_context(path: Path = DEFAULT_CONTEXT_FILE) -> dict[str, Any]:
     if not path.exists():
-        return {
-            "canada_position": "",
-            "bloc_positions": {},
-            "key_arguments": [],
-            "additional_context": "",
-        }
+        return dict(DEFAULT_CONTEXT)
 
-    return json.loads(path.read_text(encoding="utf-8"))
+    loaded = json.loads(path.read_text(encoding="utf-8"))
+    return _normalize_context(loaded)
+
+
+def _normalize_context(value: dict[str, Any]) -> dict[str, Any]:
+    context = _merge_context(DEFAULT_CONTEXT, value)
+    context["committee_name"] = str(context.get("committee_name", DEFAULT_CONTEXT["committee_name"])).strip()
+    context["agenda_title"] = str(context.get("agenda_title", DEFAULT_CONTEXT["agenda_title"])).strip()
+    context["delegate_country_name"] = str(
+        context.get("delegate_country_name", DEFAULT_CONTEXT["delegate_country_name"])
+    ).strip()
+    context["delegate_country_code"] = str(
+        context.get("delegate_country_code", DEFAULT_CONTEXT["delegate_country_code"])
+    ).strip().lower()
+    context["canada_position"] = str(context.get("canada_position", "")).strip()
+    context["preferred_tone"] = str(context.get("preferred_tone", "")).strip()
+    context["additional_context"] = str(context.get("additional_context", "")).strip()
+    key_arguments = context.get("key_arguments", [])
+    context["key_arguments"] = [str(item).strip() for item in key_arguments if str(item).strip()]
+    bloc_positions = context.get("bloc_positions", {})
+    context["bloc_positions"] = {
+        str(key).strip(): str(item).strip()
+        for key, item in bloc_positions.items()
+        if str(key).strip() and str(item).strip()
+    }
+    return context
 
 
 def _merge_context(base: dict[str, Any], patch: dict[str, Any]) -> dict[str, Any]:
@@ -59,6 +96,9 @@ async def init_db() -> None:
                 ended_at TIMESTAMPTZ,
                 full_transcript TEXT NOT NULL DEFAULT '',
                 diarized_transcript JSONB NOT NULL DEFAULT '{}'::jsonb,
+                processed_transcript JSONB NOT NULL DEFAULT '{}'::jsonb,
+                processing_status TEXT NOT NULL DEFAULT 'live',
+                processing_error TEXT NOT NULL DEFAULT '',
                 session_context JSONB NOT NULL DEFAULT '{}'::jsonb
             );
 
@@ -83,6 +123,26 @@ async def init_db() -> None:
             );
             """
         )
+        await conn.execute(
+            """
+            ALTER TABLE sessions
+            ADD COLUMN IF NOT EXISTS processed_transcript JSONB NOT NULL DEFAULT '{}'::jsonb;
+
+            ALTER TABLE sessions
+            ADD COLUMN IF NOT EXISTS processing_status TEXT NOT NULL DEFAULT 'live';
+
+            ALTER TABLE sessions
+            ADD COLUMN IF NOT EXISTS processing_error TEXT NOT NULL DEFAULT '';
+            """
+        )
+        await conn.execute(
+            """
+            UPDATE sessions
+            SET processing_status = 'processed'
+            WHERE ended_at IS NOT NULL
+              AND processing_status = 'live';
+            """
+        )
 
         await conn.execute(
             """
@@ -97,30 +157,42 @@ async def init_db() -> None:
 
 async def create_session(session_id: str, session_context: dict[str, Any]) -> None:
     pool = get_pool()
+    normalized_context = _normalize_context(session_context)
     async with pool.acquire() as conn:
         await conn.execute(
             """
-            INSERT INTO sessions (id, started_at, session_context)
-            VALUES ($1, $2, $3::jsonb)
+            INSERT INTO sessions (id, started_at, processing_status, session_context)
+            VALUES ($1, $2, 'live', $3::jsonb)
             """,
             session_id,
             _utcnow(),
-            json.dumps(session_context),
+            json.dumps(normalized_context),
         )
 
 
-async def end_session(session_id: str, full_transcript: str) -> None:
+async def end_session(
+    session_id: str,
+    full_transcript: str,
+    *,
+    processing_status: str = "processing",
+    processing_error: str = "",
+) -> None:
     pool = get_pool()
     async with pool.acquire() as conn:
         await conn.execute(
             """
             UPDATE sessions
-            SET ended_at = $2, full_transcript = $3
+            SET ended_at = $2,
+                full_transcript = $3,
+                processing_status = $4,
+                processing_error = $5
             WHERE id = $1
             """,
             session_id,
             _utcnow(),
             full_transcript,
+            processing_status,
+            processing_error,
         )
 
 
@@ -135,6 +207,59 @@ async def save_diarized_transcript(session_id: str, diarized_transcript: dict[st
             """,
             session_id,
             json.dumps(diarized_transcript),
+        )
+
+
+async def save_processed_transcript(
+    session_id: str,
+    processed_transcript: dict[str, Any],
+    *,
+    processing_status: str = "processed",
+    processing_error: str = "",
+) -> None:
+    pool = get_pool()
+    async with pool.acquire() as conn:
+        await conn.execute(
+            """
+            UPDATE sessions
+            SET processed_transcript = $2::jsonb,
+                processing_status = $3,
+                processing_error = $4
+            WHERE id = $1
+            """,
+            session_id,
+            json.dumps(processed_transcript),
+            processing_status,
+            processing_error,
+        )
+
+
+async def mark_session_processing(session_id: str) -> None:
+    pool = get_pool()
+    async with pool.acquire() as conn:
+        await conn.execute(
+            """
+            UPDATE sessions
+            SET processing_status = 'processing',
+                processing_error = ''
+            WHERE id = $1
+            """,
+            session_id,
+        )
+
+
+async def mark_session_processing_failed(session_id: str, error_message: str) -> None:
+    pool = get_pool()
+    async with pool.acquire() as conn:
+        await conn.execute(
+            """
+            UPDATE sessions
+            SET processing_status = 'failed',
+                processing_error = $2
+            WHERE id = $1
+            """,
+            session_id,
+            error_message,
         )
 
 
@@ -179,6 +304,7 @@ async def get_session_list() -> list[dict[str, Any]]:
                 s.started_at,
                 s.ended_at,
                 LEFT(s.full_transcript, 240) AS transcript_preview,
+                s.processing_status,
                 COUNT(DISTINCT tc.id) AS chunk_count,
                 COUNT(DISTINCT i.id) AS insight_count
             FROM sessions s
@@ -196,7 +322,16 @@ async def get_session_detail(session_id: str) -> dict[str, Any] | None:
     async with pool.acquire() as conn:
         session_row = await conn.fetchrow(
             """
-            SELECT id, started_at, ended_at, full_transcript, diarized_transcript, session_context
+            SELECT
+                id,
+                started_at,
+                ended_at,
+                full_transcript,
+                diarized_transcript,
+                processed_transcript,
+                processing_status,
+                processing_error,
+                session_context
             FROM sessions
             WHERE id = $1
             """,
@@ -228,6 +363,7 @@ async def get_session_detail(session_id: str) -> dict[str, Any] | None:
         "session": {
             **dict(session_row),
             "diarized_transcript": _coerce_json(session_row["diarized_transcript"]),
+            "processed_transcript": _coerce_json(session_row["processed_transcript"]),
             "session_context": _coerce_json(session_row["session_context"]),
         },
         "chunks": [dict(row) for row in chunk_rows],
@@ -250,11 +386,12 @@ async def get_latest_context() -> dict[str, Any]:
         )
     if not row:
         return _load_seed_context()
-    return _coerce_json(row["context_json"])
+    return _normalize_context(_coerce_json(row["context_json"]))
 
 
 async def replace_context(new_context: dict[str, Any]) -> dict[str, Any]:
     pool = get_pool()
+    normalized_context = _normalize_context(new_context)
     async with pool.acquire() as conn:
         await conn.execute(
             """
@@ -264,10 +401,10 @@ async def replace_context(new_context: dict[str, Any]) -> dict[str, Any]:
             SET context_json = EXCLUDED.context_json,
                 updated_at = EXCLUDED.updated_at
             """,
-            json.dumps(new_context),
+            json.dumps(normalized_context),
             _utcnow(),
         )
-    return new_context
+    return normalized_context
 
 
 async def update_context(partial_context: dict[str, Any]) -> dict[str, Any]:
