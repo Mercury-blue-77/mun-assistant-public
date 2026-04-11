@@ -800,6 +800,65 @@
       pressure_points: []
     };
 
+    const COUNTRY_NAMES = {
+      ar: "Argentina",
+      at: "Austria",
+      au: "Australia",
+      be: "Belgium",
+      br: "Brazil",
+      ca: "Canada",
+      ch: "Switzerland",
+      cl: "Chile",
+      cm: "Cameroon",
+      cn: "China",
+      co: "Colombia",
+      cu: "Cuba",
+      cz: "Czechia",
+      de: "Germany",
+      dk: "Denmark",
+      eg: "Egypt",
+      es: "Spain",
+      fi: "Finland",
+      fr: "France",
+      gb: "United Kingdom",
+      gr: "Greece",
+      id: "Indonesia",
+      ie: "Ireland",
+      il: "Israel",
+      in: "India",
+      iq: "Iraq",
+      ir: "Iran",
+      is: "Iceland",
+      it: "Italy",
+      jp: "Japan",
+      ke: "Kenya",
+      kr: "Republic of Korea",
+      mx: "Mexico",
+      my: "Malaysia",
+      ng: "Nigeria",
+      nl: "Netherlands",
+      no: "Norway",
+      nz: "New Zealand",
+      pe: "Peru",
+      ph: "Philippines",
+      pk: "Pakistan",
+      pl: "Poland",
+      ps: "Palestine",
+      pt: "Portugal",
+      ru: "Russian Federation",
+      sa: "Saudi Arabia",
+      se: "Sweden",
+      sg: "Singapore",
+      th: "Thailand",
+      tr: "Turkiye",
+      ua: "Ukraine",
+      us: "United States",
+      ve: "Venezuela",
+      vn: "Vietnam",
+      za: "South Africa",
+      ae: "United Arab Emirates"
+    };
+
     const COUNTRY_ALIASES = {
       argentina: "ar",
       australia: "au",
@@ -808,6 +867,8 @@
       brazil: "br",
       britain: "gb",
       canada: "ca",
+      cameroon: "cm",
+      "republic of cameroon": "cm",
       chile: "cl",
       china: "cn",
       colombia: "co",
@@ -866,6 +927,8 @@
       venezuela: "ve",
       vietnam: "vn"
     };
+
+    const COUNTRY_ALIAS_KEYS = Object.keys(COUNTRY_ALIASES).sort((left, right) => right.length - left.length);
 
     const state = {
       socket: null,
@@ -1021,13 +1084,22 @@
 
       const compactCode = text.toLowerCase();
       if (/^[a-z]{2}$/.test(compactCode)) {
-        return { code: compactCode, name: text.toUpperCase() };
+        return { code: compactCode, name: COUNTRY_NAMES[compactCode] || text.toUpperCase() };
       }
 
       const normalized = normalizeCountryKey(text);
-      const code = COUNTRY_ALIASES[normalized] || COUNTRY_ALIASES[normalized.replace(/\s+/g, "")];
+      let matchedAlias = normalized;
+      let code = COUNTRY_ALIASES[normalized] || COUNTRY_ALIASES[normalized.replace(/\s+/g, "")];
+      if (!code) {
+        matchedAlias = COUNTRY_ALIAS_KEYS.find((alias) => (
+          normalized === alias
+          || normalized.endsWith(` ${alias}`)
+          || normalized.includes(` ${alias} `)
+        )) || "";
+        code = matchedAlias ? COUNTRY_ALIASES[matchedAlias] : "";
+      }
       if (!code) return null;
-      return { code, name: text };
+      return { code, name: COUNTRY_NAMES[code] || matchedAlias || text };
     }
 
     function setFlagImage(imageElement, fallbackElement, countryMeta, fallbackText, size) {
@@ -1485,7 +1557,14 @@
 
     async function ensureMicrophone() {
       if (state.mediaStream && state.mediaStream.getTracks().some((track) => track.readyState === "live")) return state.mediaStream;
-      state.mediaStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      state.mediaStream = await navigator.mediaDevices.getUserMedia({
+        audio: {
+          channelCount: 1,
+          echoCancellation: true,
+          noiseSuppression: true,
+          autoGainControl: true
+        }
+      });
       return state.mediaStream;
     }
 
@@ -1634,7 +1713,7 @@
         await audioContext.resume();
 
         const sourceNode = audioContext.createMediaStreamSource(stream);
-        const processorNode = audioContext.createScriptProcessor(4096, 1, 1);
+        const processorNode = audioContext.createScriptProcessor(2048, 1, 1);
         const monitorGainNode = audioContext.createGain();
         monitorGainNode.gain.value = 0;
 

@@ -8,6 +8,8 @@ from dataclasses import dataclass, field
 from typing import Any
 from uuid import uuid4
 
+from websockets.exceptions import ConnectionClosedError
+
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 
 from config import get_settings
@@ -26,8 +28,10 @@ from services.session_store import (
 )
 from services.transcription import (
     build_processed_transcript,
+    extract_realtime_segment_text,
     finalize_diarized_transcript,
-    stream_audio_chunk,
+    open_realtime_transcription_connection,
+    prepare_realtime_audio_chunk,
 )
 
 
@@ -98,48 +102,99 @@ async def _send_json_safe(
         logger.exception("Failed to send websocket payload.")
 
 
+async def _drain_audio_queue(audio_queue: asyncio.Queue[bytes | None]) -> None:
+    while True:
+        chunk = await audio_queue.get()
+        audio_queue.task_done()
+        if chunk is None:
+            return
+
+
 async def _transcription_worker(
     websocket: WebSocket,
     state: LiveSessionState,
     audio_queue: asyncio.Queue[bytes | None],
 ) -> None:
     settings = get_settings()
-    while True:
-        chunk = await audio_queue.get()
-        if chunk is None:
-            audio_queue.task_done()
-            return
+    first_chunk = await audio_queue.get()
+    if first_chunk is None:
+        audio_queue.task_done()
+        return
+    if not settings.has_mistral_api_key:
+        logger.warning("Skipping realtime transcription for session %s because no Mistral API key is configured.", state.session_id)
+        audio_queue.task_done()
+        await _drain_audio_queue(audio_queue)
+        return
 
-        try:
-            audio_format, sample_rate, channels = await state.get_audio_config()
-            transcript_text = await stream_audio_chunk(
-                chunk,
-                state.session_id,
-                input_format=audio_format,
-                sample_rate=sample_rate,
-                channels=channels,
-            )
-            if transcript_text:
-                await state.append_transcript(transcript_text, settings.max_rolling_transcript_words)
-                await save_chunk(state.session_id, transcript_text)
-                await _send_json_safe(
-                    websocket,
-                    state,
-                    {
-                        "type": "transcript",
-                        "text": transcript_text,
-                        "sequence": state.chunk_count,
-                    },
-                )
-        except Exception:
-            logger.exception("Transcription worker failed for session %s", state.session_id)
-            await _send_json_safe(
-                websocket,
-                state,
-                {"type": "error", "message": "Audio transcription failed."},
-            )
-        finally:
-            audio_queue.task_done()
+    audio_format, sample_rate, channels = await state.get_audio_config()
+    flush_threshold_bytes = max(
+        sample_rate * 2 * max(settings.mistral_realtime_flush_ms, settings.chunk_duration_ms) // 1000,
+        1,
+    )
+    try:
+        async with await open_realtime_transcription_connection(sample_rate=sample_rate) as connection:
+            async def sender() -> None:
+                chunk: bytes | None = first_chunk
+                pending_flush_bytes = 0
+                while True:
+                    try:
+                        if chunk is None:
+                            if pending_flush_bytes:
+                                await connection.flush_audio()
+                            await connection.end_audio()
+                            return
+
+                        pcm_chunk = await prepare_realtime_audio_chunk(
+                            chunk,
+                            state.session_id,
+                            input_format=audio_format,
+                            sample_rate=sample_rate,
+                            channels=channels,
+                        )
+                        if pcm_chunk:
+                            await connection.send_audio(pcm_chunk)
+                            pending_flush_bytes += len(pcm_chunk)
+                            if pending_flush_bytes >= flush_threshold_bytes:
+                                await connection.flush_audio()
+                                pending_flush_bytes = 0
+                    finally:
+                        audio_queue.task_done()
+                    chunk = await audio_queue.get()
+
+            sender_task = asyncio.create_task(sender())
+            try:
+                async for event in connection:
+                    if getattr(event, "type", None) == "error":
+                        logger.warning("Realtime transcription stream returned an error event for session %s", state.session_id)
+                        break
+
+                    transcript_text = extract_realtime_segment_text(event)
+                    if not transcript_text:
+                        continue
+
+                    await state.append_transcript(transcript_text, settings.max_rolling_transcript_words)
+                    await save_chunk(state.session_id, transcript_text)
+                    await _send_json_safe(
+                        websocket,
+                        state,
+                        {
+                            "type": "transcript",
+                            "text": transcript_text,
+                            "sequence": state.chunk_count,
+                        },
+                    )
+            finally:
+                await sender_task
+    except ConnectionClosedError:
+        logger.warning("Realtime transcription stream closed early for session %s", state.session_id)
+    except Exception:
+        logger.exception("Realtime transcription worker failed for session %s", state.session_id)
+        await _send_json_safe(
+            websocket,
+            state,
+            {"type": "error", "message": "Audio transcription failed."},
+        )
+        await _drain_audio_queue(audio_queue)
 
 
 async def _analysis_worker(websocket: WebSocket, state: LiveSessionState, stop_event: asyncio.Event) -> None:

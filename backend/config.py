@@ -26,6 +26,8 @@ def _split_csv(value: str) -> list[str]:
 class Settings:
     mistral_api_key: str
     mistral_realtime_model: str
+    mistral_realtime_target_delay_ms: int
+    mistral_realtime_flush_ms: int
     mistral_offline_model: str
     mistral_analysis_model: str
     analysis_interval_seconds: int
@@ -69,6 +71,12 @@ def get_settings() -> Settings:
             "MISTRAL_VOXTRAL_REALTIME_MODEL",
             "voxtral-mini-transcribe-realtime-2602",
         ),
+        mistral_realtime_target_delay_ms=int(
+            os.getenv("MISTRAL_REALTIME_TARGET_DELAY_MS", "1200")
+        ),
+        mistral_realtime_flush_ms=int(
+            os.getenv("MISTRAL_REALTIME_FLUSH_MS", "3200")
+        ),
         mistral_offline_model=os.getenv(
             "MISTRAL_VOXTRAL_OFFLINE_MODEL",
             "voxtral-mini-latest",
@@ -78,7 +86,7 @@ def get_settings() -> Settings:
             "mistral-large-latest",
         ),
         analysis_interval_seconds=int(os.getenv("ANALYSIS_INTERVAL_SECONDS", "12")),
-        chunk_duration_ms=int(os.getenv("CHUNK_DURATION_MS", "3000")),
+        chunk_duration_ms=int(os.getenv("CHUNK_DURATION_MS", "400")),
         max_rolling_transcript_words=int(os.getenv("MAX_ROLLING_TRANSCRIPT_WORDS", "400")),
         backend_host=os.getenv("BACKEND_HOST", "0.0.0.0"),
         backend_port=int(os.getenv("BACKEND_PORT", "8000")),

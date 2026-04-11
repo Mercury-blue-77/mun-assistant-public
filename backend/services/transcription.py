@@ -17,6 +17,8 @@ try:
 except ImportError:
     from mistralai import Mistral  # type: ignore
 
+from mistralai.client.models import AudioFormat
+
 
 def _pcm_path(session_id: str) -> Path:
     return get_settings().session_audio_dir / f"{session_id}.pcm"
@@ -77,6 +79,10 @@ async def _transcode_webm_to_pcm(chunk: bytes) -> bytes:
         return b""
 
     return stdout
+
+
+def _clean_live_text(text: str) -> str:
+    return re.sub(r"\s+", " ", text or "").strip()
 
 
 def _normalize_sdk_payload(payload: Any) -> dict[str, Any]:
@@ -243,6 +249,80 @@ async def stream_audio_chunk(
     except Exception:
         logger.exception("Failed to transcribe chunk for session %s", session_id)
         return ""
+
+
+async def prepare_realtime_audio_chunk(
+    chunk: bytes,
+    session_id: str,
+    *,
+    input_format: str = "pcm_s16le",
+    sample_rate: int = 16000,
+    channels: int = 1,
+) -> bytes:
+    if input_format == "pcm_s16le":
+        if channels != 1 or sample_rate != 16000:
+            logger.warning(
+                "Unsupported PCM audio format for realtime session %s: sample_rate=%s channels=%s",
+                session_id,
+                sample_rate,
+                channels,
+            )
+            return b""
+        pcm_chunk = chunk
+    else:
+        pcm_chunk = await _transcode_webm_to_pcm(chunk)
+
+    await _append_pcm_audio(session_id, pcm_chunk)
+    return pcm_chunk
+
+
+async def stream_realtime_transcription(
+    audio_stream: Any,
+    *,
+    sample_rate: int = 16000,
+) -> Any:
+    settings = get_settings()
+    if not settings.has_mistral_api_key:
+        return
+
+    client = Mistral(api_key=settings.mistral_api_key)
+    async for event in client.audio.realtime.transcribe_stream(
+        audio_stream,
+        model=settings.mistral_realtime_model,
+        audio_format=AudioFormat(
+            encoding="pcm_s16le",
+            sample_rate=sample_rate,
+        ),
+        target_streaming_delay_ms=settings.mistral_realtime_target_delay_ms,
+        timeout_ms=120000,
+    ):
+        yield event
+
+
+async def open_realtime_transcription_connection(
+    *,
+    sample_rate: int = 16000,
+) -> Any:
+    settings = get_settings()
+    client = Mistral(api_key=settings.mistral_api_key)
+    return await client.audio.realtime.connect(
+        model=settings.mistral_realtime_model,
+        audio_format=AudioFormat(
+            encoding="pcm_s16le",
+            sample_rate=sample_rate,
+        ),
+        target_streaming_delay_ms=settings.mistral_realtime_target_delay_ms,
+        timeout_ms=120000,
+    )
+
+
+def extract_realtime_segment_text(event: Any) -> str:
+    event_type = getattr(event, "type", None)
+    if event_type == "transcription.segment":
+        return _clean_live_text(getattr(event, "text", ""))
+    if event_type == "transcription.done":
+        return _clean_live_text(getattr(event, "text", ""))
+    return ""
 
 
 def _write_wave_file_sync(raw_pcm: bytes, destination: Path) -> None:
