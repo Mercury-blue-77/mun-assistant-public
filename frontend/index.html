@@ -114,13 +114,13 @@
     .hero, .card {
       background: var(--panel);
       border: 1px solid var(--line);
-      border-radius: 26px;
+      border-radius: 22px;
       box-shadow: var(--shadow);
       backdrop-filter: blur(14px);
     }
 
     .hero {
-      padding: 20px;
+      padding: 14px 16px;
       background:
         linear-gradient(145deg, rgba(105, 210, 192, 0.11), transparent 42%),
         linear-gradient(180deg, rgba(239, 199, 109, 0.1), transparent 52%),
@@ -130,9 +130,8 @@
     .hero-top {
       display: flex;
       justify-content: space-between;
-      align-items: flex-start;
-      gap: 16px;
-      margin-bottom: 16px;
+      align-items: center;
+      gap: 12px;
     }
 
     .hero-lockup {
@@ -143,18 +142,34 @@
     }
 
     .country-badge, .avatar {
-      width: 46px;
-      height: 46px;
+      width: 42px;
+      height: 42px;
       border-radius: 14px;
       display: grid;
       place-items: center;
+      overflow: hidden;
       background: rgba(105, 210, 192, 0.14);
       border: 1px solid rgba(105, 210, 192, 0.18);
       color: var(--accent);
-      font: 800 0.95rem var(--font-ui);
+      font: 800 0.9rem var(--font-ui);
       letter-spacing: 0.08em;
       text-transform: uppercase;
       flex: 0 0 auto;
+      position: relative;
+    }
+
+    .flag-image {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    .flag-fallback {
+      display: grid;
+      place-items: center;
+      width: 100%;
+      height: 100%;
     }
 
     .eyebrow, .meta-label {
@@ -165,18 +180,18 @@
     }
 
     .meta-label { color: var(--muted); }
-
-    h1 {
-      margin: 0;
-      font-size: clamp(2rem, 7vw, 3.2rem);
-      line-height: 0.95;
-      letter-spacing: -0.06em;
-      max-width: 12ch;
-    }
+    .meta-label:empty { display: none; }
 
     .hero-copy, .body-copy {
       color: var(--muted);
       line-height: 1.55;
+    }
+
+    .hero-copy {
+      margin: 4px 0 0;
+      font-size: 0.88rem;
+      line-height: 1.4;
+      color: var(--muted);
     }
 
     .pill-row, .badge-row {
@@ -190,11 +205,11 @@
       display: inline-flex;
       align-items: center;
       gap: 8px;
-      padding: 8px 12px;
+      padding: 7px 11px;
       border-radius: 999px;
       border: 1px solid rgba(105, 210, 192, 0.12);
       background: rgba(17, 39, 50, 0.88);
-      font-size: 0.8rem;
+      font-size: 0.76rem;
     }
 
     .mode-badge, .tone-badge { color: var(--gold); }
@@ -206,7 +221,7 @@
     .view { display: none; margin-top: 16px; }
     .view.active { display: block; }
     .stack { display: grid; gap: 14px; }
-    .card-inner { padding: 18px; }
+    .card-inner { padding: 16px; }
 
     .section-head {
       display: flex;
@@ -234,12 +249,12 @@
 
     .speaker-grid {
       display: grid;
-      gap: 12px;
-      grid-template-columns: 1.1fr 0.9fr;
+      gap: 10px;
+      grid-template-columns: 1fr;
     }
 
     .panel {
-      padding: 16px;
+      padding: 14px;
       border-radius: var(--radius);
       background: rgba(17, 39, 50, 0.78);
       border: 1px solid rgba(105, 210, 192, 0.1);
@@ -253,13 +268,13 @@
     }
 
     .speaker-name {
-      font-size: 1.08rem;
+      font-size: 1rem;
       font-weight: 700;
       line-height: 1.15;
     }
 
     .subsection {
-      padding: 16px;
+      padding: 14px;
       border-radius: var(--radius);
       background: rgba(10, 23, 30, 0.68);
       border: 1px solid rgba(105, 210, 192, 0.08);
@@ -339,15 +354,114 @@
       font-size: 0.72rem;
     }
 
+    .history-picker {
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      padding-bottom: 4px;
+      margin-bottom: 12px;
+      scrollbar-width: none;
+    }
+
+    .history-picker::-webkit-scrollbar {
+      display: none;
+    }
+
+    .history-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      min-width: max-content;
+      padding: 8px 12px;
+      border-radius: 999px;
+      border: 1px solid rgba(105, 210, 192, 0.12);
+      background: rgba(17, 39, 50, 0.76);
+      color: var(--muted);
+    }
+
+    .history-pill.active {
+      background: rgba(105, 210, 192, 0.16);
+      border-color: rgba(105, 210, 192, 0.24);
+      color: var(--text);
+    }
+
+    .history-pill-flag {
+      width: 24px;
+      height: 18px;
+      border-radius: 6px;
+      overflow: hidden;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      flex: 0 0 auto;
+    }
+
+    .history-pill-flag img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    .history-pill-name {
+      font-size: 0.82rem;
+      white-space: nowrap;
+    }
+
+    .history-detail {
+      padding: 14px;
+      border-radius: var(--radius);
+      background: rgba(10, 23, 30, 0.72);
+      border: 1px solid rgba(105, 210, 192, 0.08);
+      min-height: 144px;
+    }
+
+    .history-detail-head {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    .history-detail-flag {
+      width: 34px;
+      height: 24px;
+      border-radius: 8px;
+      overflow: hidden;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      flex: 0 0 auto;
+    }
+
+    .history-detail-flag img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    .history-detail-name {
+      font-size: 1rem;
+      font-weight: 700;
+    }
+
+    .history-detail-stack {
+      display: grid;
+      gap: 12px;
+    }
+
+    .history-detail-block {
+      display: grid;
+      gap: 8px;
+    }
+
     .processing-banner {
       display: none;
       margin-top: 16px;
-      padding: 14px 16px;
+      padding: 12px 14px;
       border-radius: var(--radius);
       background: rgba(239, 199, 109, 0.08);
       border: 1px solid rgba(239, 199, 109, 0.18);
       color: #ffe6b0;
-      line-height: 1.5;
+      line-height: 1.4;
+      font-size: 0.88rem;
     }
 
     .processing-banner.show { display: block; }
@@ -428,7 +542,7 @@
       align-items: center;
       justify-content: center;
       gap: 12px;
-      padding: 16px 18px;
+      padding: 14px 18px;
       border-radius: 20px;
       background: linear-gradient(180deg, #78dec9, #3ba299);
       color: #072027;
@@ -490,13 +604,12 @@
     .toast.show { display: block; }
 
     @media (max-width: 720px) {
-      .speaker-grid, .field-grid, .transcript-entry.processed { grid-template-columns: 1fr; }
-      h1 { max-width: 100%; }
+      .field-grid, .transcript-entry.processed { grid-template-columns: 1fr; }
     }
 
     @media (max-width: 540px) {
       .shell { padding-left: 12px; padding-right: 12px; }
-      .hero-top { flex-direction: column; }
+      .hero-top { align-items: flex-start; flex-direction: column; }
       .status-chip { font-size: 0.67rem; }
     }
   </style>
@@ -514,10 +627,13 @@
     <section class="hero">
       <div class="hero-top">
         <div class="hero-lockup">
-          <div class="country-badge" id="delegateBadge">CA</div>
+          <div class="country-badge">
+            <img class="flag-image" id="delegateFlag" alt="" />
+            <span class="flag-fallback" id="delegateFlagFallback">CA</span>
+          </div>
           <div>
             <div class="eyebrow" id="heroEyebrow">ECOSOC / Canada</div>
-            <div class="meta-label" id="heroAgendaLabel">Agenda</div>
+            <div class="hero-copy" id="heroAgendaLabel">Agenda</div>
           </div>
         </div>
         <div class="pill-row">
@@ -525,10 +641,6 @@
           <div class="hero-pill" id="heroTone">Awaiting insight</div>
         </div>
       </div>
-      <h1>Stay on the floor. Keep the room mapped.</h1>
-      <p class="hero-copy">
-        Stream raw transcript immediately, get live response angles while debate is moving, and let background processing replace the transcript with labeled segments after recording stops.
-      </p>
     </section>
 
     <div class="processing-banner" id="processingBanner"></div>
@@ -544,16 +656,17 @@
             <div class="speaker-grid">
               <div class="panel">
                 <div class="speaker-head">
-                  <div class="avatar" id="speakerAvatar">?</div>
+                  <div class="avatar">
+                    <img class="flag-image" id="currentSpeakerFlag" alt="" />
+                    <span class="flag-fallback" id="speakerAvatarFallback">?</span>
+                  </div>
                   <div>
                     <div class="speaker-name" id="currentSpeakerName">Unknown speaker</div>
-                    <div class="meta-label">Live inference from transcript</div>
                   </div>
                 </div>
                 <div class="body-copy" id="currentSpeakerPosition">The app will infer the current speaker's position once enough transcript arrives.</div>
               </div>
               <div class="panel">
-                <div class="meta-label">Alignment and claim</div>
                 <div class="badge-row" style="margin-top: 10px;">
                   <span class="signal-badge unclear" id="alignmentBadge">Unclear</span>
                   <span class="tone-badge" id="toneBadge">Awaiting tone</span>
@@ -596,10 +709,11 @@
         <article class="card">
           <div class="card-inner">
             <div class="section-head">
-              <div class="section-title"><span class="icon"><svg viewBox="0 0 20 20" fill="currentColor"><circle cx="10" cy="10" r="4"></circle></svg></span><span>Recent Insight History</span></div>
+              <div class="section-title"><span class="icon"><svg viewBox="0 0 20 20" fill="currentColor"><circle cx="10" cy="10" r="4"></circle></svg></span><span>Insight History</span></div>
               <div class="meta-label" id="historyCount">0 items</div>
             </div>
-            <div class="timeline" id="historyList"></div>
+            <div class="history-picker" id="historyPicker"></div>
+            <div class="history-detail" id="historyDetail"></div>
           </div>
         </article>
       </div>
@@ -616,9 +730,6 @@
               </div>
               <span class="mode-badge" id="transcriptModeBadge">Live raw transcript</span>
             </div>
-            <div class="helper-box" style="margin-bottom: 14px;">
-              Raw text streams immediately while you are recording. After you stop, the backend continues processing in the background and replaces the transcript here with labeled segments if it can.
-            </div>
             <div class="transcript-list" id="transcriptList"></div>
           </div>
         </article>
@@ -631,7 +742,6 @@
           <div class="card-inner">
             <div class="section-head">
               <div class="section-title"><span class="icon"><svg viewBox="0 0 20 20" fill="currentColor"><circle cx="10" cy="10" r="4"></circle></svg></span><span>Session Settings</span></div>
-              <div class="meta-label">Saved to shared context</div>
             </div>
             <form class="form-grid" id="settingsForm">
               <div class="field-grid">
@@ -645,9 +755,6 @@
               <div><label for="keyArgumentsInput">Key Arguments, One Per Line</label><textarea id="keyArgumentsInput"></textarea></div>
               <div><label for="blocPositionsInput">Bloc Positions, One Per Line As Country: Position</label><textarea id="blocPositionsInput"></textarea></div>
               <div><label for="additionalContextInput">Additional Context</label><textarea id="additionalContextInput"></textarea></div>
-              <div class="helper-box">
-                Keep the position statement concise enough for live reuse. Put factual material or citations in key arguments, and reserve additional context for alliances, tensions, and committee-specific instructions.
-              </div>
               <button class="save-button" type="submit"><span>Save Settings</span></button>
             </form>
           </div>
@@ -693,6 +800,73 @@
       pressure_points: []
     };
 
+    const COUNTRY_ALIASES = {
+      argentina: "ar",
+      australia: "au",
+      austria: "at",
+      belgium: "be",
+      brazil: "br",
+      britain: "gb",
+      canada: "ca",
+      chile: "cl",
+      china: "cn",
+      colombia: "co",
+      cuba: "cu",
+      czechia: "cz",
+      "czech republic": "cz",
+      denmark: "dk",
+      egypt: "eg",
+      finland: "fi",
+      france: "fr",
+      germany: "de",
+      greece: "gr",
+      iceland: "is",
+      india: "in",
+      indonesia: "id",
+      iran: "ir",
+      iraq: "iq",
+      ireland: "ie",
+      israel: "il",
+      italy: "it",
+      japan: "jp",
+      kenya: "ke",
+      malaysia: "my",
+      mexico: "mx",
+      netherlands: "nl",
+      newzealand: "nz",
+      "new zealand": "nz",
+      nigeria: "ng",
+      norway: "no",
+      pakistan: "pk",
+      palestine: "ps",
+      peru: "pe",
+      philippines: "ph",
+      poland: "pl",
+      portugal: "pt",
+      "republic of korea": "kr",
+      russia: "ru",
+      "russian federation": "ru",
+      "saudi arabia": "sa",
+      singapore: "sg",
+      "south africa": "za",
+      "south korea": "kr",
+      spain: "es",
+      sweden: "se",
+      switzerland: "ch",
+      thailand: "th",
+      turkey: "tr",
+      turkiye: "tr",
+      uk: "gb",
+      ukraine: "ua",
+      "united arab emirates": "ae",
+      "united kingdom": "gb",
+      "united states": "us",
+      usa: "us",
+      us: "us",
+      venezuela: "ve",
+      vietnam: "vn"
+    };
+
     const state = {
       socket: null,
       socketConnectPromise: null,
@@ -714,6 +888,7 @@
       rawTranscriptLines: [],
       processedTranscript: null,
       insightHistory: [],
+      selectedHistoryCountry: "",
       currentInsight: { ...DEFAULT_INSIGHT },
       sessionContext: { ...DEFAULT_CONTEXT },
       connectionState: "Connecting",
@@ -728,14 +903,16 @@
       sessionChip: document.getElementById("sessionChip"),
       connectionState: document.getElementById("connectionState"),
       sessionState: document.getElementById("sessionState"),
-      delegateBadge: document.getElementById("delegateBadge"),
+      delegateFlag: document.getElementById("delegateFlag"),
+      delegateFlagFallback: document.getElementById("delegateFlagFallback"),
       heroEyebrow: document.getElementById("heroEyebrow"),
       heroAgendaLabel: document.getElementById("heroAgendaLabel"),
       heroMode: document.getElementById("heroMode"),
       heroTone: document.getElementById("heroTone"),
       processingBanner: document.getElementById("processingBanner"),
       speakerConfidence: document.getElementById("speakerConfidence"),
-      speakerAvatar: document.getElementById("speakerAvatar"),
+      currentSpeakerFlag: document.getElementById("currentSpeakerFlag"),
+      speakerAvatarFallback: document.getElementById("speakerAvatarFallback"),
       currentSpeakerName: document.getElementById("currentSpeakerName"),
       currentSpeakerPosition: document.getElementById("currentSpeakerPosition"),
       alignmentBadge: document.getElementById("alignmentBadge"),
@@ -748,7 +925,8 @@
       pressurePills: document.getElementById("pressurePills"),
       citationPills: document.getElementById("citationPills"),
       historyCount: document.getElementById("historyCount"),
-      historyList: document.getElementById("historyList"),
+      historyPicker: document.getElementById("historyPicker"),
+      historyDetail: document.getElementById("historyDetail"),
       transcriptCount: document.getElementById("transcriptCount"),
       transcriptModeBadge: document.getElementById("transcriptModeBadge"),
       transcriptList: document.getElementById("transcriptList"),
@@ -810,10 +988,64 @@
       return insight;
     }
 
+    function normalizeCountryKey(value) {
+      return String(value || "")
+        .toLowerCase()
+        .replace(/\(.*?\)/g, "")
+        .replace(/[^a-z\s]/g, " ")
+        .replace(/\s+/g, " ")
+        .trim();
+    }
+
+    function flagUrl(code, size) {
+      return `https://flagcdn.com/w${size}/${code}.png`;
+    }
+
+    function resolveCountryMeta(value) {
+      const text = String(value || "").trim();
+      if (!text) return null;
+
+      const compactCode = text.toLowerCase();
+      if (/^[a-z]{2}$/.test(compactCode)) {
+        return { code: compactCode, name: text.toUpperCase() };
+      }
+
+      const normalized = normalizeCountryKey(text);
+      const code = COUNTRY_ALIASES[normalized] || COUNTRY_ALIASES[normalized.replace(/\s+/g, "")];
+      if (!code) return null;
+      return { code, name: text };
+    }
+
+    function setFlagImage(imageElement, fallbackElement, countryMeta, fallbackText, size) {
+      if (countryMeta && countryMeta.code) {
+        imageElement.src = flagUrl(countryMeta.code, size);
+        imageElement.alt = countryMeta.name;
+        imageElement.style.display = "block";
+        fallbackElement.style.display = "none";
+        fallbackElement.textContent = fallbackText;
+        return;
+      }
+
+      imageElement.removeAttribute("src");
+      imageElement.alt = "";
+      imageElement.style.display = "none";
+      fallbackElement.style.display = "grid";
+      fallbackElement.textContent = fallbackText;
+    }
+
     function getInitials(value) {
       const text = String(value || "").trim();
       if (!text) return "?";
       return text.split(/\s+/).slice(0, 2).map((part) => part[0]).join("").toUpperCase();
+    }
+
+    function escapeHtml(value) {
+      return String(value || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/\"/g, "&quot;")
+        .replace(/'/g, "&#39;");
     }
 
     function parseBlocPositions(value) {
@@ -898,10 +1130,17 @@
 
     function renderContext() {
       const context = state.sessionContext;
-      els.delegateBadge.textContent = getInitials(context.delegate_country_code || context.delegate_country_name);
+      const delegateCountry = resolveCountryMeta(context.delegate_country_code) || resolveCountryMeta(context.delegate_country_name);
+      setFlagImage(
+        els.delegateFlag,
+        els.delegateFlagFallback,
+        delegateCountry,
+        getInitials(context.delegate_country_code || context.delegate_country_name),
+        48
+      );
       els.heroEyebrow.textContent = `${context.committee_name || "ECOSOC"} / ${context.delegate_country_name || "Canada"}`;
       els.heroAgendaLabel.textContent = context.agenda_title || DEFAULT_CONTEXT.agenda_title;
-      els.myPositionCopy.textContent = context.canada_position || "Add your position in settings so analysis has a baseline.";
+      els.myPositionCopy.textContent = context.canada_position || "No position saved.";
 
       els.committeeNameInput.value = context.committee_name || "";
       els.agendaTitleInput.value = context.agenda_title || "";
@@ -924,7 +1163,7 @@
 
     function renderPills(target, items, variant) {
       target.innerHTML = "";
-      const values = items && items.length ? items : ["Awaiting live analysis."];
+      const values = items && items.length ? items : ["No items yet."];
       values.forEach((item) => {
         const pill = document.createElement("div");
         pill.className = `pill${variant ? ` ${variant}` : ""}`;
@@ -933,16 +1172,128 @@
       });
     }
 
+    function getHistoryGroups() {
+      const groups = new Map();
+      state.insightHistory.forEach((entry) => {
+        const country = resolveCountryMeta(entry.speaker_country_or_bloc);
+        if (!country) return;
+        if (!groups.has(country.code)) {
+          groups.set(country.code, {
+            code: country.code,
+            name: country.name,
+            insights: []
+          });
+        }
+        groups.get(country.code).insights.push(entry);
+      });
+      return Array.from(groups.values());
+    }
+
+    function renderHistory() {
+      const groups = getHistoryGroups();
+      els.historyCount.textContent = `${groups.length} countr${groups.length === 1 ? "y" : "ies"}`;
+      els.historyPicker.innerHTML = "";
+
+      if (!groups.length) {
+        els.historyDetail.innerHTML = "<div class=\"body-copy\">No country insights yet.</div>";
+        return;
+      }
+
+      if (!groups.some((group) => group.code === state.selectedHistoryCountry)) {
+        state.selectedHistoryCountry = groups[0].code;
+      }
+
+      groups.forEach((group) => {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = `history-pill${group.code === state.selectedHistoryCountry ? " active" : ""}`;
+        button.innerHTML = `
+          <span class="history-pill-flag"><img src="${flagUrl(group.code, 24)}" alt="${group.name}" /></span>
+          <span class="history-pill-name">${group.name}</span>
+        `;
+        button.addEventListener("click", () => {
+          state.selectedHistoryCountry = group.code;
+          renderHistory();
+        });
+        els.historyPicker.appendChild(button);
+      });
+
+      const selected = groups.find((group) => group.code === state.selectedHistoryCountry) || groups[0];
+      const latest = selected.insights[0];
+      const latestAlignment = alignmentMeta(latest.alignment_with_canada);
+      const previousClaims = selected.insights
+        .slice(0, 4)
+        .map((entry) => entry.speaker_key_claim)
+        .filter(Boolean);
+
+      const responses = latest.canada_responses && latest.canada_responses.length
+        ? latest.canada_responses.slice(0, 3).map((item) => `<div class="pill">${escapeHtml(item)}</div>`).join("")
+        : "<div class=\"body-copy\">No responses yet.</div>";
+
+      const pressure = latest.pressure_points && latest.pressure_points.length
+        ? latest.pressure_points.slice(0, 3).map((item) => `<div class="pill warn">${escapeHtml(item)}</div>`).join("")
+        : "<div class=\"body-copy\">No pressure points yet.</div>";
+
+      const claims = previousClaims.length
+        ? previousClaims.map((item) => `<div class="timeline-item">${escapeHtml(item)}</div>`).join("")
+        : "<div class=\"body-copy\">No claims yet.</div>";
+
+      els.historyDetail.innerHTML = `
+        <div class="history-detail-head">
+          <div class="history-detail-flag"><img src="${flagUrl(selected.code, 40)}" alt="${escapeHtml(selected.name)}" /></div>
+          <div>
+            <div class="history-detail-name">${escapeHtml(selected.name)}</div>
+            <div class="meta-label">${selected.insights.length} insight${selected.insights.length === 1 ? "" : "s"}</div>
+          </div>
+        </div>
+        <div class="history-detail-stack">
+          <div class="history-detail-block">
+            <div class="meta-label">Position</div>
+            <div class="body-copy">${escapeHtml(latest.speaker_position || "No position summary yet.")}</div>
+          </div>
+          <div class="history-detail-block">
+            <div class="meta-label">Latest claim</div>
+            <div class="body-copy">${escapeHtml(latest.speaker_key_claim || "No claim yet.")}</div>
+          </div>
+          <div class="history-detail-block">
+            <div class="badge-row">
+              <span class="signal-badge ${latestAlignment.className}">${latestAlignment.label}</span>
+              <span class="tone-badge">${escapeHtml(latest.speaker_tone || "No tone")}</span>
+            </div>
+          </div>
+          <div class="history-detail-block">
+            <div class="meta-label">Responses</div>
+            <div class="pill-row">${responses}</div>
+          </div>
+          <div class="history-detail-block">
+            <div class="meta-label">Pressure points</div>
+            <div class="pill-row">${pressure}</div>
+          </div>
+          <div class="history-detail-block">
+            <div class="meta-label">Recent highlights</div>
+            <div class="timeline">${claims}</div>
+          </div>
+        </div>
+      `;
+    }
+
     function renderInsights() {
       const insight = normalizeInsight(state.currentInsight);
       const alignment = alignmentMeta(insight.alignment_with_canada);
+      const currentSpeakerCountry = resolveCountryMeta(insight.speaker_country_or_bloc);
 
-      els.speakerAvatar.textContent = getInitials(insight.speaker_country_or_bloc || "?");
+      setFlagImage(
+        els.currentSpeakerFlag,
+        els.speakerAvatarFallback,
+        currentSpeakerCountry,
+        getInitials(insight.speaker_country_or_bloc || "?"),
+        48
+      );
       els.currentSpeakerName.textContent = insight.speaker_country_or_bloc || "Unknown speaker";
-      els.currentSpeakerPosition.textContent = insight.speaker_position || "The app will infer the current speaker's position once enough transcript arrives.";
+      els.currentSpeakerPosition.textContent = insight.speaker_position || "Waiting for enough transcript.";
       els.speakerKeyClaim.textContent = insight.speaker_key_claim || "No claim extracted yet.";
-      els.speakerPositionCopy.textContent = insight.speaker_position || "Position analysis will appear here once speech is flowing.";
-      els.speakerConfidence.textContent = insight.speaker_country_or_bloc ? "Best-effort inference" : "Waiting for evidence";
+      els.speakerPositionCopy.textContent = insight.speaker_position || "No position yet.";
+      els.speakerConfidence.textContent = insight.speaker_country_or_bloc ? "" : "";
       els.alignmentBadge.textContent = alignment.label;
       els.alignmentBadge.className = `signal-badge ${alignment.className}`;
       els.toneBadge.textContent = insight.speaker_tone || "Awaiting tone";
@@ -952,31 +1303,7 @@
       renderPills(els.responsePills, insight.canada_responses);
       renderPills(els.pressurePills, insight.pressure_points, "warn");
       renderPills(els.citationPills, insight.clauses_to_cite);
-
-      const history = state.insightHistory.slice(0, 6);
-      els.historyCount.textContent = `${history.length} item${history.length === 1 ? "" : "s"}`;
-      els.historyList.innerHTML = "";
-      if (!history.length) {
-        const empty = document.createElement("div");
-        empty.className = "timeline-item";
-        empty.textContent = "No insights yet. Start recording and let the transcript accumulate.";
-        els.historyList.appendChild(empty);
-        return;
-      }
-      history.forEach((entry) => {
-        const item = document.createElement("div");
-        item.className = "timeline-item";
-        const title = document.createElement("strong");
-        title.textContent = entry.speaker_key_claim || entry.speaker_country_or_bloc || "Live insight";
-        const body = document.createElement("div");
-        body.className = "body-copy";
-        body.textContent = entry.canada_responses && entry.canada_responses.length
-          ? entry.canada_responses.slice(0, 2).join(" | ")
-          : entry.speaker_position || "Insight captured.";
-        item.appendChild(title);
-        item.appendChild(body);
-        els.historyList.appendChild(item);
-      });
+      renderHistory();
     }
 
     function renderTranscript() {
@@ -987,7 +1314,22 @@
           row.className = "transcript-entry processed";
           const speaker = document.createElement("div");
           speaker.className = "speaker-tag";
-          speaker.innerHTML = `<span class="avatar">${getInitials(segment.speaker_label || "Speaker")}</span><span>${segment.speaker_label || "Speaker"}</span>`;
+          const speakerAvatar = document.createElement("span");
+          speakerAvatar.className = "avatar";
+          const speakerCountry = resolveCountryMeta(segment.speaker_label);
+          if (speakerCountry) {
+            const image = document.createElement("img");
+            image.className = "flag-image";
+            image.src = flagUrl(speakerCountry.code, 32);
+            image.alt = speakerCountry.name;
+            speakerAvatar.appendChild(image);
+          } else {
+            speakerAvatar.textContent = getInitials(segment.speaker_label || "Speaker");
+          }
+          const speakerText = document.createElement("span");
+          speakerText.textContent = segment.speaker_label || "Speaker";
+          speaker.appendChild(speakerAvatar);
+          speaker.appendChild(speakerText);
           const text = document.createElement("div");
           text.textContent = segment.text || "";
           row.appendChild(speaker);
@@ -1003,7 +1345,7 @@
       if (!state.rawTranscriptLines.length) {
         const empty = document.createElement("div");
         empty.className = "transcript-entry";
-        empty.textContent = "Transcript will appear here as soon as the backend starts receiving audio.";
+        empty.textContent = "No transcript yet.";
         els.transcriptList.appendChild(empty);
       } else {
         state.rawTranscriptLines.forEach((line) => {
@@ -1029,6 +1371,7 @@
       state.rawTranscriptLines = [];
       state.processedTranscript = null;
       state.processedTranscriptReady = false;
+      state.selectedHistoryCountry = "";
       state.currentInsight = { ...DEFAULT_INSIGHT };
       state.insightHistory = [];
       state.processingMessage = "";
@@ -1310,7 +1653,7 @@
       state.isProcessing = true;
       state.processedTranscriptReady = false;
       state.sessionState = "Processing";
-      state.processingMessage = "Recording stopped. Waiting for background labeling and transcript cleanup.";
+      state.processingMessage = "Processing labeled transcript.";
       applyStatus();
       renderProcessingBanner();
 
