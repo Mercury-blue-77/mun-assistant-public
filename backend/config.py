@@ -7,7 +7,6 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 
-
 BACKEND_DIR = Path(__file__).resolve().parent
 PROJECT_ROOT = BACKEND_DIR.parent if (BACKEND_DIR.parent / "frontend").exists() else BACKEND_DIR
 PROMPT_FILE = BACKEND_DIR / "prompts" / "analysis_system.txt"
@@ -44,6 +43,9 @@ class Settings:
     traefik_domain: str
     admin_api_key: str
     session_audio_dir: Path
+    auth_jwks_url: str
+    auth_jwt_issuer: str
+    auth_jwt_audience: str
 
     @property
     def postgres_dsn(self) -> str:
@@ -99,4 +101,7 @@ def get_settings() -> Settings:
         traefik_domain=os.getenv("TRAEFIK_DOMAIN", "mun.localhost"),
         admin_api_key=os.getenv("ADMIN_API_KEY", "").strip(),
         session_audio_dir=audio_dir,
+        auth_jwks_url=os.getenv("AUTH_JWKS_URL", "http://127.0.0.1:3001/auth/jwks").strip(),
+        auth_jwt_issuer=os.getenv("AUTH_JWT_ISSUER", "http://127.0.0.1:3001").strip(),
+        auth_jwt_audience=os.getenv("AUTH_JWT_AUDIENCE", "mun-assistant-api").strip(),
     )

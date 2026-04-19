@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import json
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -9,7 +9,6 @@ from asyncpg import Record
 
 from config import DEFAULT_CONTEXT_FILE
 from db import get_pool
-
 
 DEFAULT_CONTEXT: dict[str, Any] = {
     "committee_name": "ECOSOC",
@@ -29,7 +28,7 @@ DEFAULT_CONTEXT: dict[str, Any] = {
 
 
 def _utcnow() -> datetime:
-    return datetime.now(timezone.utc)
+    return datetime.now(UTC)
 
 
 def _remap_legacy_context_keys(value: dict[str, Any]) -> dict[str, Any]:
@@ -51,8 +50,12 @@ def _load_seed_context(path: Path = DEFAULT_CONTEXT_FILE) -> dict[str, Any]:
 def _normalize_context(value: dict[str, Any]) -> dict[str, Any]:
     context = _merge_context(DEFAULT_CONTEXT, _remap_legacy_context_keys(value))
     context.pop("canada_position", None)
-    context["committee_name"] = str(context.get("committee_name", DEFAULT_CONTEXT["committee_name"])).strip()
-    context["agenda_title"] = str(context.get("agenda_title", DEFAULT_CONTEXT["agenda_title"])).strip()
+    context["committee_name"] = str(
+        context.get("committee_name", DEFAULT_CONTEXT["committee_name"])
+    ).strip()
+    context["agenda_title"] = str(
+        context.get("agenda_title", DEFAULT_CONTEXT["agenda_title"])
+    ).strip()
     context["delegate_country_name"] = str(
         context.get("delegate_country_name", DEFAULT_CONTEXT["delegate_country_name"])
     ).strip()
@@ -101,6 +104,9 @@ async def init_db() -> None:
             """
             CREATE TABLE IF NOT EXISTS sessions (
                 id TEXT PRIMARY KEY,
+                user_id TEXT NOT NULL DEFAULT '',
+                user_email TEXT NOT NULL DEFAULT '',
+                user_role TEXT NOT NULL DEFAULT 'user',
                 started_at TIMESTAMPTZ NOT NULL,
                 ended_at TIMESTAMPTZ,
                 full_transcript TEXT NOT NULL DEFAULT '',
@@ -135,6 +141,15 @@ async def init_db() -> None:
         await conn.execute(
             """
             ALTER TABLE sessions
+            ADD COLUMN IF NOT EXISTS user_id TEXT NOT NULL DEFAULT '';
+
+            ALTER TABLE sessions
+            ADD COLUMN IF NOT EXISTS user_email TEXT NOT NULL DEFAULT '';
+
+            ALTER TABLE sessions
+            ADD COLUMN IF NOT EXISTS user_role TEXT NOT NULL DEFAULT 'user';
+
+            ALTER TABLE sessions
             ADD COLUMN IF NOT EXISTS processed_transcript JSONB NOT NULL DEFAULT '{}'::jsonb;
 
             ALTER TABLE sessions
@@ -164,16 +179,34 @@ async def init_db() -> None:
         )
 
 
-async def create_session(session_id: str, session_context: dict[str, Any]) -> None:
+async def create_session(
+    session_id: str,
+    session_context: dict[str, Any],
+    *,
+    user_id: str,
+    user_email: str,
+    user_role: str,
+) -> None:
     pool = get_pool()
     normalized_context = _normalize_context(session_context)
     async with pool.acquire() as conn:
         await conn.execute(
             """
-            INSERT INTO sessions (id, started_at, processing_status, session_context)
-            VALUES ($1, $2, 'live', $3::jsonb)
+            INSERT INTO sessions (
+                id,
+                user_id,
+                user_email,
+                user_role,
+                started_at,
+                processing_status,
+                session_context
+            )
+            VALUES ($1, $2, $3, $4, $5, 'live', $6::jsonb)
             """,
             session_id,
+            user_id,
+            user_email,
+            user_role,
             _utcnow(),
             json.dumps(normalized_context),
         )
@@ -310,6 +343,9 @@ async def get_session_list() -> list[dict[str, Any]]:
             """
             SELECT
                 s.id,
+                s.user_id,
+                s.user_email,
+                s.user_role,
                 s.started_at,
                 s.ended_at,
                 LEFT(s.full_transcript, 240) AS transcript_preview,
@@ -333,6 +369,9 @@ async def get_session_detail(session_id: str) -> dict[str, Any] | None:
             """
             SELECT
                 id,
+                user_id,
+                user_email,
+                user_role,
                 started_at,
                 ended_at,
                 full_transcript,

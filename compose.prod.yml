@@ -1,7 +1,22 @@
 services:
+  auth:
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=traefik
+      - traefik.http.routers.mun-assistant-auth.rule=Host(`${TRAEFIK_FRONTEND_HOST}`) && PathPrefix(`/auth`)
+      - traefik.http.routers.mun-assistant-auth.entrypoints=websecure
+      - traefik.http.routers.mun-assistant-auth.priority=90
+      - traefik.http.routers.mun-assistant-auth.tls=true
+      - traefik.http.routers.mun-assistant-auth.tls.certresolver=${TRAEFIK_CERT_RESOLVER}
+      - traefik.http.services.mun-assistant-auth.loadbalancer.server.port=3000
+    networks:
+      - internal
+      - traefik
+
   backend:
     environment:
       CORS_ORIGINS: ${CORS_ORIGINS}
+      AUTH_JWKS_URL: http://auth:3000/auth/jwks
     labels:
       - traefik.enable=true
       - traefik.docker.network=traefik

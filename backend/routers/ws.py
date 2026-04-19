@@ -8,10 +8,10 @@ from dataclasses import dataclass, field
 from typing import Any
 from uuid import uuid4
 
+from fastapi import APIRouter, HTTPException, WebSocket, WebSocketDisconnect
 from websockets.exceptions import ConnectionClosedError
 
-from fastapi import APIRouter, WebSocket, WebSocketDisconnect
-
+from auth import AuthUser, authenticate_bearer_token
 from config import get_settings
 from services.analysis import analyze_transcript
 from services.session_store import (
@@ -34,7 +34,6 @@ from services.transcription import (
     prepare_realtime_audio_chunk,
 )
 
-
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/ws", tags=["ws"])
 
@@ -42,6 +41,7 @@ router = APIRouter(prefix="/ws", tags=["ws"])
 @dataclass(slots=True)
 class LiveSessionState:
     session_id: str
+    user: AuthUser
     session_context: dict[str, Any]
     audio_format: str = "webm_opus"
     sample_rate: int = 16000
@@ -121,18 +121,27 @@ async def _transcription_worker(
         audio_queue.task_done()
         return
     if not settings.has_mistral_api_key:
-        logger.warning("Skipping realtime transcription for session %s because no Mistral API key is configured.", state.session_id)
+        logger.warning(
+            "Skipping realtime transcription for session %s because no Mistral API key "
+            "is configured.",
+            state.session_id,
+        )
         audio_queue.task_done()
         await _drain_audio_queue(audio_queue)
         return
 
     audio_format, sample_rate, channels = await state.get_audio_config()
     flush_threshold_bytes = max(
-        sample_rate * 2 * max(settings.mistral_realtime_flush_ms, settings.chunk_duration_ms) // 1000,
+        sample_rate
+        * 2
+        * max(settings.mistral_realtime_flush_ms, settings.chunk_duration_ms)
+        // 1000,
         1,
     )
     try:
-        async with await open_realtime_transcription_connection(sample_rate=sample_rate) as connection:
+        async with await open_realtime_transcription_connection(
+            sample_rate=sample_rate
+        ) as connection:
             async def sender() -> None:
                 chunk: bytes | None = first_chunk
                 pending_flush_bytes = 0
@@ -165,14 +174,20 @@ async def _transcription_worker(
             try:
                 async for event in connection:
                     if getattr(event, "type", None) == "error":
-                        logger.warning("Realtime transcription stream returned an error event for session %s", state.session_id)
+                        logger.warning(
+                            "Realtime transcription stream returned an error event for session %s",
+                            state.session_id,
+                        )
                         break
 
                     transcript_text = extract_realtime_segment_text(event)
                     if not transcript_text:
                         continue
 
-                    await state.append_transcript(transcript_text, settings.max_rolling_transcript_words)
+                    await state.append_transcript(
+                        transcript_text,
+                        settings.max_rolling_transcript_words,
+                    )
                     await save_chunk(state.session_id, transcript_text)
                     await _send_json_safe(
                         websocket,
@@ -186,7 +201,10 @@ async def _transcription_worker(
             finally:
                 await sender_task
     except ConnectionClosedError:
-        logger.warning("Realtime transcription stream closed early for session %s", state.session_id)
+        logger.warning(
+            "Realtime transcription stream closed early for session %s",
+            state.session_id,
+        )
     except Exception:
         logger.exception("Realtime transcription worker failed for session %s", state.session_id)
         await _send_json_safe(
@@ -197,7 +215,11 @@ async def _transcription_worker(
         await _drain_audio_queue(audio_queue)
 
 
-async def _analysis_worker(websocket: WebSocket, state: LiveSessionState, stop_event: asyncio.Event) -> None:
+async def _analysis_worker(
+    websocket: WebSocket,
+    state: LiveSessionState,
+    stop_event: asyncio.Event,
+) -> None:
     settings = get_settings()
     while not stop_event.is_set():
         await asyncio.sleep(settings.analysis_interval_seconds)
@@ -290,19 +312,75 @@ async def _process_session_transcript(
         )
 
 
+async def _close_with_error(websocket: WebSocket, message: str, code: int = 4401) -> None:
+    try:
+        await websocket.send_json({"type": "error", "message": message})
+    finally:
+        await websocket.close(code=code)
+
+
+async def _authenticate_websocket(websocket: WebSocket) -> AuthUser | None:
+    try:
+        message = await asyncio.wait_for(websocket.receive(), timeout=10)
+    except TimeoutError:
+        await _close_with_error(websocket, "Authentication timed out.")
+        return None
+
+    if message["type"] == "websocket.disconnect":
+        return None
+
+    text_data = message.get("text")
+    if not text_data:
+        await _close_with_error(websocket, "Authentication payload is required.")
+        return None
+
+    try:
+        payload = json.loads(text_data)
+    except json.JSONDecodeError:
+        await _close_with_error(websocket, "Authentication payload must be valid JSON.")
+        return None
+
+    if payload.get("type") != "auth":
+        await _close_with_error(websocket, "Authentication is required before using the socket.")
+        return None
+
+    token = str(payload.get("token", "")).strip()
+    if not token:
+        await _close_with_error(websocket, "Bearer token is required.")
+        return None
+
+    try:
+        user = await authenticate_bearer_token(token)
+    except HTTPException:
+        await _close_with_error(websocket, "Invalid or expired bearer token.")
+        return None
+
+    return user
+
+
 @router.websocket("/stream")
 async def websocket_stream(websocket: WebSocket) -> None:
     await websocket.accept()
 
+    user = await _authenticate_websocket(websocket)
+    if user is None:
+        return
+
     settings = get_settings()
     session_id = uuid4().hex
     session_context = await get_latest_context()
-    state = LiveSessionState(session_id=session_id, session_context=session_context)
+    state = LiveSessionState(session_id=session_id, user=user, session_context=session_context)
     audio_queue: asyncio.Queue[bytes | None] = asyncio.Queue()
     stop_event = asyncio.Event()
     client_disconnected = False
 
-    await create_session(session_id, session_context)
+    await create_session(
+        session_id,
+        session_context,
+        user_id=user.id,
+        user_email=user.email,
+        user_role=user.primary_role,
+    )
     await _send_json_safe(
         websocket,
         state,
@@ -311,6 +389,11 @@ async def websocket_stream(websocket: WebSocket) -> None:
             "session_id": session_id,
             "chunk_duration_ms": settings.chunk_duration_ms,
             "session_context": session_context,
+            "user": {
+                "id": user.id,
+                "email": user.email,
+                "role": user.primary_role,
+            },
         },
     )
 
@@ -344,6 +427,13 @@ async def websocket_stream(websocket: WebSocket) -> None:
 
             message_type = payload.get("type")
             if message_type == "context_update":
+                if not state.user.is_admin:
+                    await _send_json_safe(
+                        websocket,
+                        state,
+                        {"type": "error", "message": "Admin role required to update context."},
+                    )
+                    continue
                 updated = await update_context(payload.get("data", {}))
                 await state.update_context(updated)
                 await _send_json_safe(websocket, state, {"type": "context", "data": updated})

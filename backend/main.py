@@ -2,17 +2,17 @@ from __future__ import annotations
 
 import logging
 
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
+from auth import AuthUser, get_current_user
 from config import get_settings
 from db import close_pool, init_pool
 from routers.admin import router as admin_router
 from routers.context import router as context_router
 from routers.ws import router as ws_router
 from services.session_store import get_latest_context, init_db
-
 
 logging.basicConfig(level=logging.INFO)
 
@@ -49,7 +49,7 @@ async def healthcheck() -> JSONResponse:
 
 
 @app.get("/app-config", include_in_schema=False)
-async def app_config() -> JSONResponse:
+async def app_config(_: AuthUser = Depends(get_current_user)) -> JSONResponse:
     context = await get_latest_context()
     return JSONResponse(
         {

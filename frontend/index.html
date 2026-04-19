@@ -39,6 +39,168 @@
     }
 
     button, input, textarea { font: inherit; }
+    button { border: 0; }
+
+    .topbar-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+
+    .ghost-button, .auth-button {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 10px 14px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: transform 120ms ease, opacity 120ms ease, background 120ms ease;
+    }
+
+    .ghost-button {
+      color: var(--text);
+      background: rgba(17, 39, 50, 0.85);
+      border: 1px solid rgba(105, 210, 192, 0.14);
+    }
+
+    .ghost-button:disabled, .auth-button:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+      transform: none;
+    }
+
+    .auth-button {
+      color: #0b171d;
+      background: linear-gradient(180deg, #82e1d1, #4cb4a5);
+      box-shadow: 0 14px 28px rgba(76, 180, 165, 0.28);
+      font-weight: 700;
+    }
+
+    .auth-button.alt {
+      color: var(--text);
+      background: linear-gradient(180deg, #203744, #15262f);
+      box-shadow: none;
+      border: 1px solid rgba(105, 210, 192, 0.12);
+    }
+
+    .auth-gate {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 24px 16px;
+      background:
+        radial-gradient(circle at top left, rgba(105, 210, 192, 0.16), transparent 30%),
+        linear-gradient(180deg, rgba(6, 16, 22, 0.9), rgba(6, 16, 22, 0.96));
+      backdrop-filter: blur(10px);
+    }
+
+    .auth-gate.visible {
+      display: flex;
+    }
+
+    .auth-shell {
+      width: min(100%, 460px);
+      display: grid;
+      gap: 14px;
+    }
+
+    .auth-card {
+      background: rgba(10, 24, 32, 0.95);
+      border: 1px solid rgba(105, 210, 192, 0.14);
+      border-radius: 28px;
+      box-shadow: 0 30px 60px rgba(0, 0, 0, 0.34);
+      padding: 22px 20px;
+    }
+
+    .auth-card h1, .auth-card h2 {
+      margin: 0;
+      font-family: var(--font-ui);
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+    }
+
+    .auth-card h1 {
+      font-size: 1rem;
+      color: var(--gold);
+    }
+
+    .auth-card h2 {
+      font-size: 1.4rem;
+      color: var(--text);
+      margin-top: 8px;
+    }
+
+    .auth-copy {
+      margin: 10px 0 0;
+      color: var(--muted);
+      line-height: 1.55;
+    }
+
+    .auth-stack {
+      display: grid;
+      gap: 12px;
+      margin-top: 16px;
+    }
+
+    .auth-form {
+      display: grid;
+      gap: 12px;
+      margin-top: 18px;
+    }
+
+    .auth-form label {
+      display: grid;
+      gap: 6px;
+      color: var(--muted);
+      font-size: 0.86rem;
+    }
+
+    .auth-form input {
+      width: 100%;
+      border-radius: 16px;
+      padding: 13px 14px;
+      border: 1px solid rgba(105, 210, 192, 0.14);
+      background: rgba(16, 35, 45, 0.92);
+      color: var(--text);
+    }
+
+    .auth-meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 14px;
+    }
+
+    .auth-note {
+      color: var(--muted);
+      font-size: 0.84rem;
+      line-height: 1.45;
+    }
+
+    .auth-error {
+      min-height: 1.2em;
+      color: #ffc7b7;
+      font-size: 0.84rem;
+    }
+
+    .auth-success {
+      color: #c9ffdd;
+      font-size: 0.84rem;
+    }
+
+    .auth-section {
+      display: none;
+    }
+
+    .auth-section.visible {
+      display: block;
+    }
 
     .topbar {
       position: fixed;
@@ -103,6 +265,11 @@
     .status-chip.processing .status-dot {
       background: var(--gold);
       box-shadow: 0 0 0 4px rgba(239, 199, 109, 0.16);
+    }
+
+    .status-chip.authenticated .status-dot {
+      background: var(--accent);
+      box-shadow: 0 0 0 4px rgba(105, 210, 192, 0.16);
     }
 
     .shell {
@@ -620,8 +787,48 @@
     <div class="status-group">
       <div class="status-chip" id="connectionChip"><span class="status-dot"></span><span>Connection</span><strong id="connectionState">Connecting</strong></div>
       <div class="status-chip" id="sessionChip"><span class="status-dot"></span><span>Session</span><strong id="sessionState">Ready</strong></div>
+      <div class="status-chip" id="authChip"><span class="status-dot"></span><span>Auth</span><strong id="authState">Locked</strong></div>
+    </div>
+    <div class="topbar-actions">
+      <div class="meta-label" id="authIdentity"></div>
+      <button class="ghost-button" id="signOutButton" type="button" hidden>Sign Out</button>
     </div>
   </header>
+
+  <div class="auth-gate visible" id="authGate">
+    <div class="auth-shell">
+      <section class="auth-card">
+        <h1>MUN Assistant</h1>
+        <h2 id="authTitle">Sign in</h2>
+        <p class="auth-copy" id="authCopy">Sign in with your invited account to access recordings, transcripts, and session context.</p>
+        <div class="auth-meta">
+          <span class="pill" id="authModePill">Invite only</span>
+          <span class="pill" id="inviteRolePill" hidden>Role</span>
+        </div>
+      </section>
+
+      <section class="auth-card auth-section visible" id="signInSection">
+        <form class="auth-form" id="signInForm">
+          <label>Email <input id="signInEmailInput" type="email" autocomplete="email" required /></label>
+          <label>Password <input id="signInPasswordInput" type="password" autocomplete="current-password" required /></label>
+          <button class="auth-button" id="signInButton" type="submit">Sign In</button>
+          <div class="auth-error" id="signInError"></div>
+        </form>
+      </section>
+
+      <section class="auth-card auth-section" id="inviteSection">
+        <p class="auth-note" id="inviteDescription">Accept your invitation and set your password.</p>
+        <form class="auth-form" id="inviteAcceptForm">
+          <label>Name <input id="inviteNameInput" type="text" autocomplete="name" required /></label>
+          <label>Email <input id="inviteEmailInput" type="email" autocomplete="email" required /></label>
+          <label>Password <input id="invitePasswordInput" type="password" autocomplete="new-password" minlength="12" required /></label>
+          <button class="auth-button" id="inviteAcceptButton" type="submit">Accept Invitation</button>
+          <button class="auth-button alt" id="inviteBackButton" type="button">Back to Sign In</button>
+          <div class="auth-error" id="inviteError"></div>
+        </form>
+      </section>
+    </div>
+  </div>
 
   <main class="shell">
     <section class="hero">
@@ -755,7 +962,29 @@
               <div><label for="keyArgumentsInput">Key Arguments, One Per Line</label><textarea id="keyArgumentsInput"></textarea></div>
               <div><label for="blocPositionsInput">Bloc Positions, One Per Line As Country: Position</label><textarea id="blocPositionsInput"></textarea></div>
               <div><label for="additionalContextInput">Additional Context</label><textarea id="additionalContextInput"></textarea></div>
-              <button class="save-button" type="submit"><span>Save Settings</span></button>
+              <button class="save-button" id="saveSettingsButton" type="submit"><span>Save Settings</span></button>
+            </form>
+          </div>
+        </article>
+        <article class="card" id="invitePanel" hidden>
+          <div class="card-inner">
+            <div class="section-head">
+              <div class="section-title"><span class="icon"><svg viewBox="0 0 20 20" fill="currentColor"><circle cx="10" cy="10" r="4"></circle></svg></span><span>Invite User</span></div>
+            </div>
+            <form class="form-grid" id="inviteForm">
+              <div class="field-grid">
+                <div><label for="inviteUserEmailInput">Email</label><input id="inviteUserEmailInput" type="email" required /></div>
+                <div>
+                  <label for="inviteUserRoleInput">Role</label>
+                  <input id="inviteUserRoleInput" type="text" value="user" list="invite-role-options" required />
+                  <datalist id="invite-role-options">
+                    <option value="user"></option>
+                    <option value="admin"></option>
+                  </datalist>
+                </div>
+              </div>
+              <button class="save-button" id="inviteUserButton" type="submit"><span>Create Invitation</span></button>
+              <div class="body-copy" id="inviteResult"></div>
             </form>
           </div>
         </article>
@@ -954,18 +1183,46 @@
       selectedHistoryCountry: "",
       currentInsight: { ...DEFAULT_INSIGHT },
       sessionContext: { ...DEFAULT_CONTEXT },
-      connectionState: "Connecting",
+      connectionState: "Disconnected",
       sessionState: "Ready",
       processingMessage: "",
-      reconnectHandle: null
+      reconnectHandle: null,
+      authSession: null,
+      authToken: "",
+      authSignupMode: "invite_only",
+      inviteToken: new URLSearchParams(window.location.search).get("invite") || "",
+      inviteDetails: null,
+      socketReadyResolver: null
     };
 
     const els = {
       recordingTimer: document.getElementById("recordingTimer"),
       connectionChip: document.getElementById("connectionChip"),
       sessionChip: document.getElementById("sessionChip"),
+      authChip: document.getElementById("authChip"),
       connectionState: document.getElementById("connectionState"),
       sessionState: document.getElementById("sessionState"),
+      authState: document.getElementById("authState"),
+      authIdentity: document.getElementById("authIdentity"),
+      signOutButton: document.getElementById("signOutButton"),
+      authGate: document.getElementById("authGate"),
+      authTitle: document.getElementById("authTitle"),
+      authCopy: document.getElementById("authCopy"),
+      authModePill: document.getElementById("authModePill"),
+      inviteRolePill: document.getElementById("inviteRolePill"),
+      signInSection: document.getElementById("signInSection"),
+      inviteSection: document.getElementById("inviteSection"),
+      signInForm: document.getElementById("signInForm"),
+      signInEmailInput: document.getElementById("signInEmailInput"),
+      signInPasswordInput: document.getElementById("signInPasswordInput"),
+      signInError: document.getElementById("signInError"),
+      inviteAcceptForm: document.getElementById("inviteAcceptForm"),
+      inviteNameInput: document.getElementById("inviteNameInput"),
+      inviteEmailInput: document.getElementById("inviteEmailInput"),
+      invitePasswordInput: document.getElementById("invitePasswordInput"),
+      inviteDescription: document.getElementById("inviteDescription"),
+      inviteError: document.getElementById("inviteError"),
+      inviteBackButton: document.getElementById("inviteBackButton"),
       delegateFlag: document.getElementById("delegateFlag"),
       delegateFlagFallback: document.getElementById("delegateFlagFallback"),
       heroEyebrow: document.getElementById("heroEyebrow"),
@@ -1003,6 +1260,12 @@
       keyArgumentsInput: document.getElementById("keyArgumentsInput"),
       blocPositionsInput: document.getElementById("blocPositionsInput"),
       additionalContextInput: document.getElementById("additionalContextInput"),
+      saveSettingsButton: document.getElementById("saveSettingsButton"),
+      invitePanel: document.getElementById("invitePanel"),
+      inviteForm: document.getElementById("inviteForm"),
+      inviteUserEmailInput: document.getElementById("inviteUserEmailInput"),
+      inviteUserRoleInput: document.getElementById("inviteUserRoleInput"),
+      inviteResult: document.getElementById("inviteResult"),
       recordButton: document.getElementById("recordButton"),
       recordButtonText: document.getElementById("recordButtonText"),
       toast: document.getElementById("toast")
@@ -1017,6 +1280,11 @@
       return configured || `${window.location.protocol}//${window.location.hostname}:8000`;
     }
 
+    function getAuthBaseUrl() {
+      const configured = trimTrailingSlash(runtimeConfig.authBaseUrl);
+      return configured || `${window.location.protocol}//${window.location.hostname}:3001/auth`;
+    }
+
     function getWsBaseUrl() {
       const configured = trimTrailingSlash(runtimeConfig.wsBaseUrl);
       return configured || getApiBaseUrl().replace(/^http/, "ws");
@@ -1024,6 +1292,110 @@
 
     function buildApiUrl(path) {
       return `${getApiBaseUrl()}${path}`;
+    }
+
+    function buildAuthAppUrl(path) {
+      return `${getAuthBaseUrl()}/app${path}`;
+    }
+
+    function roleLabel(role) {
+      return role === "admin" ? "Admin" : "User";
+    }
+
+    function updateAuthView() {
+      const session = state.authSession;
+      const role = session?.user?.role || "user";
+      const isAuthenticated = Boolean(session);
+      els.authState.textContent = isAuthenticated ? "Ready" : "Locked";
+      els.authChip.classList.toggle("authenticated", isAuthenticated);
+      els.authIdentity.textContent = isAuthenticated ? `${session.user.email} / ${roleLabel(role)}` : "";
+      els.signOutButton.hidden = !isAuthenticated;
+      els.authGate.classList.toggle("visible", !isAuthenticated);
+      els.authModePill.textContent =
+        state.authSignupMode === "self_signup"
+          ? "Self sign-up"
+          : state.authSignupMode === "disabled"
+            ? "Sign-up disabled"
+            : "Invite only";
+      const canInvite = role === "admin";
+      const canEditContext = role === "admin";
+      els.invitePanel.hidden = !canInvite;
+      els.saveSettingsButton.hidden = !canEditContext;
+      Array.from(els.settingsForm.querySelectorAll("input, textarea")).forEach((field) => {
+        field.disabled = !canEditContext;
+      });
+      els.recordButton.disabled = state.isProcessing || !isAuthenticated;
+    }
+
+    async function authRequest(path, options = {}) {
+      const response = await fetch(buildAuthAppUrl(path), {
+        credentials: "include",
+        ...options,
+        headers: {
+          "Content-Type": "application/json",
+          ...(options.headers || {})
+        }
+      });
+      const isJson = response.headers.get("content-type")?.includes("application/json");
+      const payload = isJson ? await response.json() : null;
+      if (!response.ok) {
+        throw new Error(payload?.error || `HTTP ${response.status}`);
+      }
+      return payload;
+    }
+
+    async function refreshAuthSession(options = {}) {
+      const { silent = false } = options;
+      try {
+        const payload = await authRequest("/session", { method: "GET" });
+        state.authSession = payload?.session || null;
+        state.authToken = payload?.token || "";
+        state.authSignupMode = payload?.signupMode || state.authSignupMode;
+        updateAuthView();
+        if (!state.authSession && !silent) {
+          showToast("Sign in is required.");
+        }
+      } catch (error) {
+        console.error(error);
+        state.authSession = null;
+        state.authToken = "";
+        updateAuthView();
+        if (!silent) showToast("Authentication bootstrap failed.");
+      }
+      return state.authSession;
+    }
+
+    async function ensureAuthToken() {
+      if (state.authToken) return state.authToken;
+      await refreshAuthSession({ silent: true });
+      return state.authToken;
+    }
+
+    async function authorizedFetch(path, options = {}) {
+      let token = await ensureAuthToken();
+      if (!token) {
+        throw new Error("Authentication required.");
+      }
+      let response = await fetch(buildApiUrl(path), {
+        ...options,
+        headers: {
+          Authorization: `Bearer ${token}`,
+          ...(options.headers || {})
+        }
+      });
+      if (response.status === 401) {
+        await refreshAuthSession({ silent: true });
+        token = state.authToken;
+        if (!token) return response;
+        response = await fetch(buildApiUrl(path), {
+          ...options,
+          headers: {
+            Authorization: `Bearer ${token}`,
+            ...(options.headers || {})
+          }
+        });
+      }
+      return response;
     }
 
     function normalizeContext(value) {
@@ -1232,7 +1604,7 @@
       els.recordButtonText.textContent = label;
       els.recordButton.classList.toggle("stop", state.isRecording);
       els.recordButton.classList.toggle("processing", state.isProcessing);
-      els.recordButton.disabled = state.isProcessing;
+      els.recordButton.disabled = state.isProcessing || !state.authSession;
     }
 
     function renderContext() {
@@ -1578,34 +1950,31 @@
       return state.mediaStream;
     }
 
-    function scheduleReconnect() {
-      clearTimeout(state.reconnectHandle);
-      state.reconnectHandle = setTimeout(() => connectSocket().catch(() => {}), 1500);
-    }
-
-    function connectSocket() {
+    function connectSocket(token) {
       if (state.socket && [WebSocket.OPEN, WebSocket.CONNECTING].includes(state.socket.readyState)) return Promise.resolve();
       if (state.socketConnectPromise) return state.socketConnectPromise;
 
       state.connectionState = "Connecting";
       applyStatus();
 
-      state.socketConnectPromise = new Promise((resolve) => {
+      state.socketConnectPromise = new Promise((resolve, reject) => {
         const socket = new WebSocket(`${getWsBaseUrl()}/ws/stream`);
         socket.binaryType = "arraybuffer";
 
         socket.addEventListener("open", () => {
           state.socket = socket;
-          state.connectionState = "Connected";
-          state.socketConnectPromise = null;
+          state.connectionState = "Authenticating";
           applyStatus();
-          resolve();
+          socket.send(JSON.stringify({ type: "auth", token }));
         });
 
         socket.addEventListener("close", () => {
           state.socket = null;
           state.socketConnectPromise = null;
           state.connectionState = "Disconnected";
+          if (state.socketReadyResolver) {
+            state.socketReadyResolver = null;
+          }
           if (state.isRecording) {
             state.isRecording = false;
             state.isProcessing = false;
@@ -1617,11 +1986,15 @@
             state.sessionState = state.processedTranscriptReady ? "Ready" : "Standby";
           }
           applyStatus();
-          scheduleReconnect();
+          reject(new Error("Socket closed."));
         });
 
-        socket.addEventListener("error", () => showToast("WebSocket error."));
+        socket.addEventListener("error", () => {
+          showToast("WebSocket error.");
+          reject(new Error("WebSocket error."));
+        });
         socket.addEventListener("message", (event) => handleSocketMessage(event.data));
+        state.socketReadyResolver = resolve;
       });
 
       return state.socketConnectPromise;
@@ -1638,6 +2011,13 @@
 
       if (payload.type === "session_started") {
         state.sessionId = payload.session_id || null;
+        if (state.socketReadyResolver) {
+          state.connectionState = "Connected";
+          state.socketConnectPromise = null;
+          state.socketReadyResolver();
+          state.socketReadyResolver = null;
+          applyStatus();
+        }
         if (typeof payload.chunk_duration_ms === "number") state.chunkDurationMs = payload.chunk_duration_ms;
         if (payload.session_context) {
           state.sessionContext = normalizeContext(payload.session_context);
@@ -1692,8 +2072,14 @@
     }
 
     async function startRecording() {
+      const token = await ensureAuthToken();
+      if (!token) {
+        updateAuthView();
+        return;
+      }
+
       try {
-        await connectSocket();
+        await connectSocket(token);
       } catch (error) {
         showToast("Backend connection failed.");
         return;
@@ -1803,9 +2189,11 @@
       });
 
       try {
-        const response = await fetch(buildApiUrl("/context"), {
+        const response = await authorizedFetch("/context", {
           method: "PUT",
-          headers: { "Content-Type": "application/json" },
+          headers: {
+            "Content-Type": "application/json"
+          },
           body: JSON.stringify(payload)
         });
 
@@ -1825,7 +2213,7 @@
 
     async function loadBootstrap() {
       try {
-        const response = await fetch(buildApiUrl("/app-config"));
+        const response = await authorizedFetch("/app-config");
         if (!response.ok) return;
         const payload = await response.json();
         if (typeof payload.chunk_duration_ms === "number") state.chunkDurationMs = payload.chunk_duration_ms;
@@ -1835,6 +2223,99 @@
         }
       } catch (error) {
         console.error("Bootstrap fetch failed", error);
+      }
+    }
+
+    async function loadInvite() {
+      if (!state.inviteToken) return;
+      try {
+        const payload = await authRequest(`/invitations/${encodeURIComponent(state.inviteToken)}`, { method: "GET" });
+        state.inviteDetails = payload?.invite || null;
+        if (state.inviteDetails?.email) {
+          els.inviteEmailInput.value = state.inviteDetails.email;
+        }
+        els.inviteRolePill.hidden = false;
+        els.inviteRolePill.textContent = roleLabel(state.inviteDetails?.role || "user");
+        els.authTitle.textContent = "Accept invitation";
+        els.authCopy.textContent = "Set your name and password to activate your account.";
+        els.signInSection.classList.remove("visible");
+        els.inviteSection.classList.add("visible");
+        els.inviteDescription.textContent = `Invitation for ${state.inviteDetails?.email || "your account"}.`;
+      } catch (error) {
+        console.error(error);
+        els.inviteError.textContent = "Invitation is invalid or expired.";
+      }
+    }
+
+    async function handleSignIn(event) {
+      event.preventDefault();
+      els.signInError.textContent = "";
+      try {
+        await authRequest("/sign-in", {
+          method: "POST",
+          body: JSON.stringify({
+            email: els.signInEmailInput.value.trim(),
+            password: els.signInPasswordInput.value
+          })
+        });
+        await refreshAuthSession({ silent: true });
+        if (!state.authSession) throw new Error("Sign-in did not establish a session.");
+        await loadBootstrap();
+      } catch (error) {
+        els.signInError.textContent = error.message || "Sign-in failed.";
+      }
+    }
+
+    async function handleInviteAccept(event) {
+      event.preventDefault();
+      els.inviteError.textContent = "";
+      try {
+        await authRequest("/accept-invitation", {
+          method: "POST",
+          body: JSON.stringify({
+            token: state.inviteToken,
+            name: els.inviteNameInput.value.trim(),
+            email: els.inviteEmailInput.value.trim(),
+            password: els.invitePasswordInput.value
+          })
+        });
+        history.replaceState({}, "", window.location.pathname);
+        state.inviteToken = "";
+        await refreshAuthSession({ silent: true });
+        await loadBootstrap();
+      } catch (error) {
+        els.inviteError.textContent = error.message || "Invitation acceptance failed.";
+      }
+    }
+
+    async function handleSignOut() {
+      try {
+        if (state.isRecording) stopRecording();
+        await authRequest("/sign-out", { method: "POST" });
+      } catch (error) {
+        console.error(error);
+      }
+      state.authSession = null;
+      state.authToken = "";
+      state.connectionState = "Disconnected";
+      updateAuthView();
+    }
+
+    async function handleInviteCreate(event) {
+      event.preventDefault();
+      els.inviteResult.textContent = "";
+      try {
+        const payload = await authRequest("/invitations", {
+          method: "POST",
+          body: JSON.stringify({
+            email: els.inviteUserEmailInput.value.trim(),
+            role: els.inviteUserRoleInput.value.trim().toLowerCase()
+          })
+        });
+        const acceptUrl = payload?.invite?.acceptUrl || `${window.location.origin}/?invite=${encodeURIComponent(payload?.invite?.token || "")}`;
+        els.inviteResult.textContent = `Invitation created: ${acceptUrl}`;
+      } catch (error) {
+        els.inviteResult.textContent = error.message || "Failed to create invitation.";
       }
     }
 
@@ -1852,6 +2333,18 @@
     });
 
     els.settingsForm.addEventListener("submit", saveSettings);
+    els.signInForm.addEventListener("submit", handleSignIn);
+    els.inviteAcceptForm.addEventListener("submit", handleInviteAccept);
+    els.inviteBackButton.addEventListener("click", () => {
+      els.inviteSection.classList.remove("visible");
+      els.signInSection.classList.add("visible");
+      els.authTitle.textContent = "Sign in";
+      els.authCopy.textContent = "Sign in with your invited account to access recordings, transcripts, and session context.";
+    });
+    els.signOutButton.addEventListener("click", () => {
+      handleSignOut().catch((error) => console.error(error));
+    });
+    els.inviteForm.addEventListener("submit", handleInviteCreate);
 
     window.addEventListener("beforeunload", () => {
       stopAudioPipeline();
@@ -1870,7 +2363,13 @@
     renderTranscript();
     renderProcessingBanner();
     applyStatus();
-    loadBootstrap().then(() => connectSocket().catch(() => {}));
+    updateAuthView();
+    loadInvite().then(() => refreshAuthSession({ silent: true })).then(() => {
+      if (state.authSession) {
+        return loadBootstrap();
+      }
+      return null;
+    }).catch((error) => console.error(error));
   </script>
 </body>
 </html>

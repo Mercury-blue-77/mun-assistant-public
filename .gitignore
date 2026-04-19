@@ -6,5 +6,7 @@ __pycache__/
 backend/storage/audio/*.pcm
 backend/storage/audio/*.wav
 data/postgres/
+auth/node_modules/
+auth/dist/
 .agents
 skills-lock.json
