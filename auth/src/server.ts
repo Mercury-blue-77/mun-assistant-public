@@ -32,6 +32,9 @@ const invitationSchema = z.object({
 const acceptInvitationSchema = registerSchema.extend({
   token: z.string().min(32)
 });
+const deleteUserParamsSchema = z.object({
+  userId: z.string().min(1)
+});
 
 function setNoStore(res: Response): void {
   res.setHeader("Cache-Control", "no-store");
@@ -291,6 +294,52 @@ app.post(`${appPrefix}/accept-invitation`, async (req, res) => {
     setNoStore(res);
     setCookies(res, headers);
     res.status(201).json({ ok: true });
+  } catch (error) {
+    handleApiError(error, res);
+  }
+});
+
+app.get(`${appPrefix}/admin/users`, async (req, res) => {
+  try {
+    const session = await requireAdmin(req, res);
+    if (!session) {
+      return;
+    }
+
+    const payload = await auth.api.listUsers({
+      headers: fromNodeHeaders(req.headers),
+      query: {
+        limit: 200,
+        sortBy: "createdAt",
+        sortDirection: "desc"
+      }
+    });
+
+    res.json(payload);
+  } catch (error) {
+    handleApiError(error, res);
+  }
+});
+
+app.delete(`${appPrefix}/admin/users/:userId`, async (req, res) => {
+  try {
+    const session = await requireAdmin(req, res);
+    if (!session) {
+      return;
+    }
+
+    const { userId } = deleteUserParamsSchema.parse(req.params);
+    if (userId === session.user.id) {
+      res.status(400).json({ error: "You cannot delete your own active admin account." });
+      return;
+    }
+
+    const payload = await auth.api.removeUser({
+      headers: fromNodeHeaders(req.headers),
+      body: { userId }
+    });
+
+    res.json(payload);
   } catch (error) {
     handleApiError(error, res);
   }

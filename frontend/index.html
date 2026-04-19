@@ -699,6 +699,84 @@
       text-transform: uppercase;
     }
 
+    .danger-button {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 10px 14px;
+      border-radius: 14px;
+      background: linear-gradient(180deg, #ffb29e, #ff845f);
+      color: #311108;
+      font-weight: 800;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      cursor: pointer;
+    }
+
+    .danger-button:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+
+    .panel-note {
+      color: var(--muted);
+      line-height: 1.5;
+      margin-bottom: 12px;
+    }
+
+    .panel-status {
+      min-height: 1.2em;
+      color: var(--muted);
+      font-size: 0.84rem;
+    }
+
+    .panel-status.error {
+      color: #ffc7b7;
+    }
+
+    .user-list {
+      display: grid;
+      gap: 12px;
+    }
+
+    .user-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 14px;
+      padding: 14px;
+      border-radius: var(--radius);
+      background: rgba(10, 23, 30, 0.72);
+      border: 1px solid rgba(105, 210, 192, 0.08);
+    }
+
+    .user-main {
+      display: grid;
+      gap: 6px;
+      min-width: 0;
+    }
+
+    .user-name {
+      color: var(--text);
+      font-weight: 700;
+      word-break: break-word;
+    }
+
+    .user-meta {
+      color: var(--muted);
+      line-height: 1.45;
+      word-break: break-word;
+    }
+
+    .user-actions {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 8px;
+      flex: 0 0 auto;
+    }
+
     .record-button {
       position: fixed;
       left: max(16px, env(safe-area-inset-left));
@@ -988,6 +1066,20 @@
             </form>
           </div>
         </article>
+        <article class="card" id="usersPanel" hidden>
+          <div class="card-inner">
+            <div class="section-head">
+              <div>
+                <div class="section-title"><span class="icon"><svg viewBox="0 0 20 20" fill="currentColor"><circle cx="10" cy="10" r="4"></circle></svg></span><span>User Management</span></div>
+                <div class="meta-label" id="usersSummary">0 users</div>
+              </div>
+              <button class="ghost-button" id="refreshUsersButton" type="button">Refresh</button>
+            </div>
+            <div class="panel-note">Admins can review all accounts here and delete users who should no longer have access.</div>
+            <div class="panel-status" id="usersStatus"></div>
+            <div class="user-list" id="usersList"></div>
+          </div>
+        </article>
       </div>
     </section>
   </main>
@@ -1192,6 +1284,9 @@
       authSignupMode: "invite_only",
       inviteToken: new URLSearchParams(window.location.search).get("invite") || "",
       inviteDetails: null,
+      adminUsers: [],
+      adminUsersTotal: 0,
+      adminUsersLoading: false,
       socketReadyResolver: null
     };
 
@@ -1266,6 +1361,11 @@
       inviteUserEmailInput: document.getElementById("inviteUserEmailInput"),
       inviteUserRoleInput: document.getElementById("inviteUserRoleInput"),
       inviteResult: document.getElementById("inviteResult"),
+      usersPanel: document.getElementById("usersPanel"),
+      usersSummary: document.getElementById("usersSummary"),
+      usersStatus: document.getElementById("usersStatus"),
+      usersList: document.getElementById("usersList"),
+      refreshUsersButton: document.getElementById("refreshUsersButton"),
       recordButton: document.getElementById("recordButton"),
       recordButtonText: document.getElementById("recordButtonText"),
       toast: document.getElementById("toast")
@@ -1320,6 +1420,7 @@
       const canInvite = role === "admin";
       const canEditContext = role === "admin";
       els.invitePanel.hidden = !canInvite;
+      els.usersPanel.hidden = !canInvite;
       els.saveSettingsButton.hidden = !canEditContext;
       Array.from(els.settingsForm.querySelectorAll("input, textarea")).forEach((field) => {
         field.disabled = !canEditContext;
@@ -1352,6 +1453,14 @@
         state.authToken = payload?.token || "";
         state.authSignupMode = payload?.signupMode || state.authSignupMode;
         updateAuthView();
+        if ((state.authSession?.user?.role || "") === "admin") {
+          void loadAdminUsers({ silent: true });
+        } else {
+          state.adminUsers = [];
+          state.adminUsersTotal = 0;
+          setUsersStatus("");
+          renderAdminUsers();
+        }
         if (!state.authSession && !silent) {
           showToast("Sign in is required.");
         }
@@ -1359,6 +1468,10 @@
         console.error(error);
         state.authSession = null;
         state.authToken = "";
+        state.adminUsers = [];
+        state.adminUsersTotal = 0;
+        setUsersStatus("");
+        renderAdminUsers();
         updateAuthView();
         if (!silent) showToast("Authentication bootstrap failed.");
       }
@@ -1550,6 +1663,131 @@
       els.toast.classList.add("show");
       clearTimeout(showToast.handle);
       showToast.handle = setTimeout(() => els.toast.classList.remove("show"), 4000);
+    }
+
+    function formatDateTime(value) {
+      if (!value) return "Unknown";
+      const date = new Date(value);
+      if (Number.isNaN(date.getTime())) return "Unknown";
+      return date.toLocaleString();
+    }
+
+    function setUsersStatus(message, isError = false) {
+      els.usersStatus.textContent = message || "";
+      els.usersStatus.classList.toggle("error", Boolean(isError && message));
+    }
+
+    function renderAdminUsers() {
+      const currentUserId = state.authSession?.user?.id || "";
+      const total = Number.isFinite(state.adminUsersTotal) && state.adminUsersTotal > 0
+        ? state.adminUsersTotal
+        : state.adminUsers.length;
+
+      els.usersSummary.textContent = `${total} user${total === 1 ? "" : "s"}`;
+      els.usersList.innerHTML = "";
+      els.refreshUsersButton.disabled = state.adminUsersLoading;
+
+      if (!state.adminUsers.length) {
+        const empty = document.createElement("div");
+        empty.className = "helper-box";
+        empty.textContent = state.adminUsersLoading ? "Loading users..." : "No users found.";
+        els.usersList.appendChild(empty);
+        return;
+      }
+
+      state.adminUsers.forEach((user) => {
+        const row = document.createElement("div");
+        row.className = "user-row";
+
+        const name = user.name ? escapeHtml(user.name) : "Unnamed user";
+        const email = escapeHtml(user.email || "");
+        const role = escapeHtml(roleLabel(user.role || "user"));
+        const createdAt = formatDateTime(user.createdAt);
+        const selfLabel = user.id === currentUserId ? "Current session" : `Created ${createdAt}`;
+
+        row.innerHTML = `
+          <div class="user-main">
+            <div class="user-name">${name}</div>
+            <div class="user-meta">${email}</div>
+            <div class="pill-row">
+              <span class="pill">${role}</span>
+              <span class="pill">${escapeHtml(selfLabel)}</span>
+            </div>
+          </div>
+          <div class="user-actions"></div>
+        `;
+
+        const actions = row.querySelector(".user-actions");
+        const deleteButton = document.createElement("button");
+        deleteButton.type = "button";
+        deleteButton.className = "danger-button";
+        deleteButton.textContent = "Delete";
+        deleteButton.disabled = state.adminUsersLoading || user.id === currentUserId;
+        deleteButton.addEventListener("click", () => {
+          handleUserDelete(user.id, user.email || user.name || "this user").catch((error) => {
+            console.error(error);
+          });
+        });
+
+        actions.appendChild(deleteButton);
+        els.usersList.appendChild(row);
+      });
+    }
+
+    async function loadAdminUsers(options = {}) {
+      const { silent = false } = options;
+      const role = state.authSession?.user?.role || "";
+      if (role !== "admin") {
+        state.adminUsers = [];
+        state.adminUsersTotal = 0;
+        state.adminUsersLoading = false;
+        setUsersStatus("");
+        renderAdminUsers();
+        return;
+      }
+
+      state.adminUsersLoading = true;
+      if (!silent) {
+        setUsersStatus("Loading users...");
+      }
+      renderAdminUsers();
+
+      try {
+        const payload = await authRequest("/admin/users", { method: "GET" });
+        state.adminUsers = Array.isArray(payload?.users) ? payload.users : [];
+        state.adminUsersTotal = Number(payload?.total) || state.adminUsers.length;
+        setUsersStatus(`Loaded ${state.adminUsers.length} user${state.adminUsers.length === 1 ? "" : "s"}.`);
+      } catch (error) {
+        console.error(error);
+        state.adminUsers = [];
+        state.adminUsersTotal = 0;
+        setUsersStatus(error.message || "Failed to load users.", true);
+      } finally {
+        state.adminUsersLoading = false;
+        renderAdminUsers();
+      }
+    }
+
+    async function handleUserDelete(userId, label) {
+      if (!window.confirm(`Delete ${label}? This cannot be undone.`)) {
+        return;
+      }
+
+      state.adminUsersLoading = true;
+      setUsersStatus(`Deleting ${label}...`);
+      renderAdminUsers();
+
+      try {
+        await authRequest(`/admin/users/${encodeURIComponent(userId)}`, { method: "DELETE" });
+        setUsersStatus(`Deleted ${label}.`);
+        await loadAdminUsers({ silent: true });
+      } catch (error) {
+        console.error(error);
+        setUsersStatus(error.message || "Failed to delete user.", true);
+      } finally {
+        state.adminUsersLoading = false;
+        renderAdminUsers();
+      }
     }
 
     function setView(viewName) {
@@ -2297,6 +2535,10 @@
       }
       state.authSession = null;
       state.authToken = "";
+      state.adminUsers = [];
+      state.adminUsersTotal = 0;
+      setUsersStatus("");
+      renderAdminUsers();
       state.connectionState = "Disconnected";
       updateAuthView();
     }
@@ -2345,6 +2587,9 @@
       handleSignOut().catch((error) => console.error(error));
     });
     els.inviteForm.addEventListener("submit", handleInviteCreate);
+    els.refreshUsersButton.addEventListener("click", () => {
+      loadAdminUsers().catch((error) => console.error(error));
+    });
 
     window.addEventListener("beforeunload", () => {
       stopAudioPipeline();
