@@ -23,7 +23,7 @@ class SessionContextPayload(BaseModel):
     agenda_title: str = ""
     delegate_country_name: str = ""
     delegate_country_code: str = ""
-    canada_position: str = ""
+    country_position: str = ""
     bloc_positions: dict[str, str] = Field(default_factory=dict)
     key_arguments: list[str] = Field(default_factory=list)
     preferred_tone: str = ""

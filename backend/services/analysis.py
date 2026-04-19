@@ -20,8 +20,8 @@ DEFAULT_INSIGHT = {
     "speaker_position": "",
     "speaker_key_claim": "",
     "speaker_tone": "",
-    "alignment_with_canada": "",
-    "canada_responses": [],
+    "alignment_with_delegate": "",
+    "delegate_responses": [],
     "clauses_to_cite": [],
     "pressure_points": [],
 }
@@ -42,18 +42,26 @@ def _coerce_response_content(content: Any) -> str:
 
 
 def _normalize_insight(payload: dict[str, Any]) -> dict[str, Any]:
+    payload = dict(payload)
+    if not payload.get("alignment_with_delegate") and payload.get("alignment_with_canada"):
+        payload["alignment_with_delegate"] = payload["alignment_with_canada"]
+    if "delegate_responses" not in payload and isinstance(payload.get("canada_responses"), list):
+        payload["delegate_responses"] = payload["canada_responses"]
+
     normalized = dict(DEFAULT_INSIGHT)
     normalized.update(payload)
+    normalized.pop("alignment_with_canada", None)
+    normalized.pop("canada_responses", None)
     for key in (
         "speaker_country_or_bloc",
         "speaker_position",
         "speaker_key_claim",
         "speaker_tone",
-        "alignment_with_canada",
+        "alignment_with_delegate",
     ):
         value = normalized.get(key)
         normalized[key] = value if isinstance(value, str) else ""
-    for key in ("canada_responses", "clauses_to_cite", "pressure_points"):
+    for key in ("delegate_responses", "clauses_to_cite", "pressure_points"):
         value = normalized.get(key)
         normalized[key] = value if isinstance(value, list) else []
     return normalized
@@ -65,8 +73,10 @@ async def analyze_transcript(rolling_transcript: str, session_context: dict[str,
         return dict(DEFAULT_INSIGHT)
 
     prompt_template = PROMPT_FILE.read_text(encoding="utf-8")
+    country_position = session_context.get("country_position", "")
     system_prompt = prompt_template.format(
-        session_context_json=json.dumps(session_context, indent=2, ensure_ascii=False)
+        session_context_json=json.dumps(session_context, indent=2, ensure_ascii=False),
+        country_position=country_position
     )
 
     try:

@@ -782,7 +782,7 @@
       agenda_title: "Global Unemployment in the Context of Human Labor Replacement by AI",
       delegate_country_name: "Canada",
       delegate_country_code: "ca",
-      canada_position: "",
+      country_position: "",
       key_arguments: [],
       bloc_positions: {},
       preferred_tone: "Diplomatic and precise",
@@ -794,8 +794,8 @@
       speaker_position: "",
       speaker_key_claim: "",
       speaker_tone: "",
-      alignment_with_canada: "",
-      canada_responses: [],
+      alignment_with_delegate: "",
+      delegate_responses: [],
       clauses_to_cite: [],
       pressure_points: []
     };
@@ -1028,26 +1028,36 @@
 
     function normalizeContext(value) {
       const context = { ...DEFAULT_CONTEXT, ...(value || {}) };
+      if (!context.country_position && context.canada_position) context.country_position = context.canada_position;
       context.delegate_country_name = String(context.delegate_country_name || "Canada").trim();
       context.delegate_country_code = String(context.delegate_country_code || "ca").trim().toLowerCase();
       context.committee_name = String(context.committee_name || "ECOSOC").trim();
       context.agenda_title = String(context.agenda_title || DEFAULT_CONTEXT.agenda_title).trim();
-      context.canada_position = String(context.canada_position || "").trim();
+      context.country_position = String(context.country_position || "").trim();
       context.preferred_tone = String(context.preferred_tone || "").trim();
       context.additional_context = String(context.additional_context || "").trim();
       context.key_arguments = Array.isArray(context.key_arguments) ? context.key_arguments.filter(Boolean) : [];
       context.bloc_positions = context.bloc_positions && typeof context.bloc_positions === "object" ? context.bloc_positions : {};
+      delete context.canada_position;
       return context;
     }
 
     function normalizeInsight(value) {
       const insight = { ...DEFAULT_INSIGHT, ...(value || {}) };
-      ["speaker_country_or_bloc", "speaker_position", "speaker_key_claim", "speaker_tone", "alignment_with_canada"].forEach((key) => {
+      if (!insight.alignment_with_delegate && insight.alignment_with_canada) {
+        insight.alignment_with_delegate = insight.alignment_with_canada;
+      }
+      if ((!Array.isArray(insight.delegate_responses) || !insight.delegate_responses.length) && Array.isArray(insight.canada_responses)) {
+        insight.delegate_responses = insight.canada_responses;
+      }
+      ["speaker_country_or_bloc", "speaker_position", "speaker_key_claim", "speaker_tone", "alignment_with_delegate"].forEach((key) => {
         insight[key] = typeof insight[key] === "string" ? insight[key].trim() : "";
       });
-      ["canada_responses", "clauses_to_cite", "pressure_points"].forEach((key) => {
+      ["delegate_responses", "clauses_to_cite", "pressure_points"].forEach((key) => {
         insight[key] = Array.isArray(insight[key]) ? insight[key].filter(Boolean) : [];
       });
+      delete insight.alignment_with_canada;
+      delete insight.canada_responses;
       return insight;
     }
 
@@ -1237,14 +1247,14 @@
       );
       els.heroEyebrow.textContent = `${context.committee_name || "ECOSOC"} / ${context.delegate_country_name || "Canada"}`;
       els.heroAgendaLabel.textContent = context.agenda_title || DEFAULT_CONTEXT.agenda_title;
-      els.myPositionCopy.textContent = context.canada_position || "No position saved.";
+      els.myPositionCopy.textContent = context.country_position || "No position saved.";
 
       els.committeeNameInput.value = context.committee_name || "";
       els.agendaTitleInput.value = context.agenda_title || "";
       els.delegateCountryNameInput.value = context.delegate_country_name || "";
       els.delegateCountryCodeInput.value = context.delegate_country_code || "";
       els.preferredToneInput.value = context.preferred_tone || "";
-      els.countryPositionInput.value = context.canada_position || "";
+      els.countryPositionInput.value = context.country_position || "";
       els.keyArgumentsInput.value = (context.key_arguments || []).join("\n");
       els.blocPositionsInput.value = formatBlocPositions(context.bloc_positions);
       els.additionalContextInput.value = context.additional_context || "";
@@ -1317,14 +1327,14 @@
 
       const selected = groups.find((group) => group.code === state.selectedHistoryCountry) || groups[0];
       const latest = selected.insights[0];
-      const latestAlignment = alignmentMeta(latest.alignment_with_canada);
+      const latestAlignment = alignmentMeta(latest.alignment_with_delegate);
       const previousClaims = selected.insights
         .slice(0, 4)
         .map((entry) => entry.speaker_key_claim)
         .filter(Boolean);
 
-      const responses = latest.canada_responses && latest.canada_responses.length
-        ? latest.canada_responses.slice(0, 3).map((item) => `<div class="pill">${escapeHtml(item)}</div>`).join("")
+      const responses = latest.delegate_responses && latest.delegate_responses.length
+        ? latest.delegate_responses.slice(0, 3).map((item) => `<div class="pill">${escapeHtml(item)}</div>`).join("")
         : "<div class=\"body-copy\">No responses yet.</div>";
 
       const pressure = latest.pressure_points && latest.pressure_points.length
@@ -1376,7 +1386,7 @@
 
     function renderInsights() {
       const insight = normalizeInsight(state.currentInsight);
-      const alignment = alignmentMeta(insight.alignment_with_canada);
+      const alignment = alignmentMeta(insight.alignment_with_delegate);
       const currentSpeakerCountry = resolveCountryMeta(insight.speaker_country_or_bloc);
 
       setFlagImage(
@@ -1397,7 +1407,7 @@
       els.heroTone.textContent = insight.speaker_tone || "Awaiting insight";
       els.insightModeBadge.textContent = state.isRecording ? "Live" : state.processedTranscriptReady ? "Post-session" : "Standby";
 
-      renderPills(els.responsePills, insight.canada_responses);
+      renderPills(els.responsePills, insight.delegate_responses);
       renderPills(els.pressurePills, insight.pressure_points, "warn");
       renderPills(els.citationPills, insight.clauses_to_cite);
       renderHistory();
@@ -1786,7 +1796,7 @@
         delegate_country_name: els.delegateCountryNameInput.value,
         delegate_country_code: els.delegateCountryCodeInput.value,
         preferred_tone: els.preferredToneInput.value,
-        canada_position: els.countryPositionInput.value,
+        country_position: els.countryPositionInput.value,
         key_arguments: els.keyArgumentsInput.value.split(/\r?\n/).map((line) => line.trim()).filter(Boolean),
         bloc_positions: parseBlocPositions(els.blocPositionsInput.value),
         additional_context: els.additionalContextInput.value

@@ -16,7 +16,7 @@ DEFAULT_CONTEXT: dict[str, Any] = {
     "agenda_title": "Global Unemployment in the Context of Human Labor Replacement by AI",
     "delegate_country_name": "Canada",
     "delegate_country_code": "ca",
-    "canada_position": (
+    "country_position": (
         "Canada supports managed technological transition with strong social safety nets, "
         "advocates for international AI governance frameworks, and emphasises reskilling "
         "and lifelong learning programs."
@@ -32,6 +32,14 @@ def _utcnow() -> datetime:
     return datetime.now(timezone.utc)
 
 
+def _remap_legacy_context_keys(value: dict[str, Any]) -> dict[str, Any]:
+    remapped = dict(value)
+    if not remapped.get("country_position") and remapped.get("canada_position"):
+        remapped["country_position"] = remapped["canada_position"]
+    remapped.pop("canada_position", None)
+    return remapped
+
+
 def _load_seed_context(path: Path = DEFAULT_CONTEXT_FILE) -> dict[str, Any]:
     if not path.exists():
         return dict(DEFAULT_CONTEXT)
@@ -41,7 +49,8 @@ def _load_seed_context(path: Path = DEFAULT_CONTEXT_FILE) -> dict[str, Any]:
 
 
 def _normalize_context(value: dict[str, Any]) -> dict[str, Any]:
-    context = _merge_context(DEFAULT_CONTEXT, value)
+    context = _merge_context(DEFAULT_CONTEXT, _remap_legacy_context_keys(value))
+    context.pop("canada_position", None)
     context["committee_name"] = str(context.get("committee_name", DEFAULT_CONTEXT["committee_name"])).strip()
     context["agenda_title"] = str(context.get("agenda_title", DEFAULT_CONTEXT["agenda_title"])).strip()
     context["delegate_country_name"] = str(
@@ -50,7 +59,7 @@ def _normalize_context(value: dict[str, Any]) -> dict[str, Any]:
     context["delegate_country_code"] = str(
         context.get("delegate_country_code", DEFAULT_CONTEXT["delegate_country_code"])
     ).strip().lower()
-    context["canada_position"] = str(context.get("canada_position", "")).strip()
+    context["country_position"] = str(context.get("country_position", "")).strip()
     context["preferred_tone"] = str(context.get("preferred_tone", "")).strip()
     context["additional_context"] = str(context.get("additional_context", "")).strip()
     key_arguments = context.get("key_arguments", [])
